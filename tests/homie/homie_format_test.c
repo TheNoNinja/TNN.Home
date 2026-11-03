@@ -163,3 +163,66 @@ void homie_test_format_float(void)
     TEST_EXPECT(!homie_float_parse(&f, STR("-1e999"), &n));
     TEST_EXPECT(!homie_float_parse(&f, STR("NaN"), &n));
 }
+
+void homie_test_format_enum(void)
+{
+    HomieFormat f = {0};
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_ENUM, STR("eco,comfort"), &f));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_ENUM, STR("on"), &f));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_ENUM, STR(" a,a "), &f));
+
+    const str not_enums[] = {
+        STR_EMPTY,
+        STR(","),
+        STR("a,,b"),
+        STR("a,b,"),
+        STR(",a"),
+        STR("a,b,a"),
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(not_enums); i++)
+    {
+        TEST_EXPECT(!homie_format_parse(HOMIE_DATATYPE_ENUM, not_enums[i], &f));
+    }
+}
+
+void homie_test_format_bool(void)
+{
+    HomieFormat f = {0};
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_BOOLEAN, STR_EMPTY, &f));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_BOOLEAN, STR("close,open"), &f));
+
+    const str not_bools[] = {
+        STR("on"),
+        STR("off,on,auto"),
+        STR("on,on"),
+        STR(",on"),
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(not_bools); i++)
+    {
+        TEST_EXPECT(!homie_format_parse(HOMIE_DATATYPE_BOOLEAN, not_bools[i], &f));
+    }
+}
+
+void homie_test_enum_find(void)
+{
+    HomieFormat f = {0};
+    TEST_EXPECT(homie_enum_find(&f, STR("eco")) == -1);
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_ENUM, STR("eco,comfort,boost"), &f));
+    TEST_EXPECT(homie_enum_find(&f, STR("eco")) == 0);
+    TEST_EXPECT(homie_enum_find(&f, STR("boost")) == 2);
+
+    const str not_values[] = {
+        STR("Eco"),
+        STR(" eco"),
+        STR("ec"),
+        STR("eco,comfort"),
+        STR_EMPTY,
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(not_values); i++)
+    {
+        TEST_EXPECT(homie_enum_find(&f, not_values[i]) == -1);
+    }
+}

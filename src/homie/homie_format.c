@@ -137,6 +137,42 @@ internal b32 homie_format_range(const HomieDatatype datatype, const str text, Ho
     return (!f->has_step || f->float_step > 0) && (!f->has_min || !f->has_max || f->float_min <= f->float_max);
 }
 
+internal i32 homie_format_find(const str list, const str value)
+{
+    str rest = list;
+    i32 index = 0;
+    b32 has_more = 1;
+    while (has_more)
+    {
+        str item = STR_EMPTY;
+        has_more = str_cut(rest, ',', &item, &rest);
+        if (str_equal(item, value))
+        {
+            return index;
+        }
+        index += 1;
+    }
+    return -1;
+}
+
+internal u32 homie_format_list(const str text)
+{
+    str rest = text;
+    u32 count = 0;
+    b32 has_more = 1;
+    while (has_more)
+    {
+        str value = STR_EMPTY;
+        has_more = str_cut(rest, ',', &value, &rest);
+        if (value.length == 0 || homie_format_find(text, value) != (i32)count)
+        {
+            return 0;
+        }
+        count += 1;
+    }
+    return count;
+}
+
 b32 homie_format_parse(const HomieDatatype datatype, const str text, HomieFormat *out)
 {
     *out = (HomieFormat){0};
@@ -152,16 +188,16 @@ b32 homie_format_parse(const HomieDatatype datatype, const str text, HomieFormat
 
     switch(datatype)
     {
-        case HOMIE_DATATYPE_NONE:  return 0;
+        case HOMIE_DATATYPE_NONE:    return 0;
         case HOMIE_DATATYPE_INTEGER:
-        case HOMIE_DATATYPE_FLOAT: return text.length == 0 || homie_format_range(datatype, text, out);
-        case HOMIE_DATATYPE_ENUM:
-        case HOMIE_DATATYPE_BOOLEAN:
+        case HOMIE_DATATYPE_FLOAT:   return text.length == 0 || homie_format_range(datatype, text, out);
+        case HOMIE_DATATYPE_ENUM:    return homie_format_list(text) > 0;
+        case HOMIE_DATATYPE_BOOLEAN: return text.length == 0 || homie_format_list(text) == 2;
         case HOMIE_DATATYPE_COLOR:
         case HOMIE_DATATYPE_STRING:
         case HOMIE_DATATYPE_DATETIME:
         case HOMIE_DATATYPE_DURATION:
-        case HOMIE_DATATYPE_JSON: return 1;
+        case HOMIE_DATATYPE_JSON:    return 1;
     }
     return 0;
 }
@@ -263,6 +299,15 @@ b32 homie_float_parse(const HomieFormat *f, const str value, f64 *out)
     }
     *out = number;
     return 1;
+}
+
+i32 homie_enum_find(const HomieFormat *f, const str value)
+{
+    if (value.length == 0)
+    {
+        return -1;
+    }
+    return homie_format_find(homie_format_str(f), value);
 }
 
 b32 homie_payload_valid(const HomieDatatype datatype, const str value)
