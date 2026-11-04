@@ -1,7 +1,9 @@
 #include "homie/homie_description.h"
 #include "json/json.h"
 
-internal HomieProperty homie_property_read(JsonReader *r)
+#include <string.h>
+
+internal HomieProperty homie_property_read(JsonReader *r, str *format, str *unit)
 {
     HomieProperty p = {0};
     p.is_retained = 1;
@@ -20,7 +22,15 @@ internal HomieProperty homie_property_read(JsonReader *r)
         else if (str_equal(key, STR("retained")))
         {
             p.is_retained = json_read_bool(r);
-        } 
+        }
+        else if (str_equal(key, STR("format")))
+        {
+            *format = json_read_str(r);
+        }
+        else if (str_equal(key, STR("unit")))
+        {
+            *unit = json_read_str(r);
+        }
         else 
         {
             json_read_skip(r);
@@ -35,7 +45,9 @@ internal void homie_properties_read(JsonReader *r, const str node, HomieDescript
     str id = STR_EMPTY;
     while(json_read_key(r, &id))
     {
-        HomieProperty p = homie_property_read(r);
+        str format = STR_EMPTY;
+        str unit = STR_EMPTY;
+        HomieProperty p = homie_property_read(r, &format, &unit);
         if (r->has_error)
         {
             return;
@@ -45,13 +57,28 @@ internal void homie_properties_read(JsonReader *r, const str node, HomieDescript
             LOG_WARN("$description: property %.*s/%.*s has no valid id or datatype, ignored", STR_FMT(node), STR_FMT(id));
             continue;
         }
-        if(out->property_count == HOMIE_PROPERTY_MAX)
+        if (out->property_count == HOMIE_PROPERTY_MAX)
         {
             LOG_WARN("$description: property %.*s/%.*s: more than %d properties, ignored", STR_FMT(node), STR_FMT(id), HOMIE_PROPERTY_MAX);
             continue;
         }
+        if (!homie_format_parse(p.datatype, format, &p.format))
+        {
+            LOG_WARN("$description: property %.*s/%.*s: '%.*s' is no valid format for %.*s, ignored", STR_FMT(node), STR_FMT(id), STR_FMT(format), STR_FMT(homie_datatype_name(p.datatype)));
+            continue;
+        }
+        if (unit.length > HOMIE_UNIT_MAX)
+        {
+            LOG_WARN("$description: property %.*s/%.*s: a unit of %llu bytes, more than %d, ignored", STR_FMT(node), STR_FMT(id), (unsigned long long)unit.length, HOMIE_UNIT_MAX);
+            continue;
+        }
         p.node = homie_id_copy(node);
         p.id = homie_id_copy(id);
+        if (unit.length > 0)
+        {
+            memcpy(p.unit, unit.data, unit.length);
+        }
+        p.unit_length = (u8)unit.length;
         out->properties[out->property_count] = p;
         out->property_count += 1;
     }
@@ -149,4 +176,9 @@ i32 homie_property_find(const HomieDescription *d, const str node, const str pro
         }
     }
     return -1;
+}
+
+str homie_property_unit(const HomieProperty *p)
+{
+    return (str){ (u8*)p->unit, p->unit_length };
 }

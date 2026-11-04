@@ -67,3 +67,23 @@ void homie_test_property_find(void)
     TEST_EXPECT(homie_property_find(&d, STR("light"), STR("speed")) == -1);
     TEST_EXPECT(homie_property_find(&d, STR_EMPTY, STR_EMPTY) == -1);
 }
+
+void homie_test_description_format(void)
+{
+    const str json = STR(
+        "{\"homie\":\"5.0\",\"version\":3,\"nodes\":{\"room\":{\"properties\":{\"level\":{\"format\":\"0:100:5\",\"datatype\":\"integer\",\"unit\":\"%\"},\"mode\":{\"datatype\":\"enum\",\"format\":\"eco,comfort\",\"settable\":true},\"light\":{\"datatype\":\"float\",\"unit\":\"lx\"},\"bad\":{\"datatype\":\"integer\",\"format\":\"100:0\"},\"none\":{\"datatype\":\"enum\"},\"long\":{\"datatype\":\"float\",\"unit\":\"kilowatt-hours a day\"}}}}}"
+    );
+    HomieDescription d = {0};
+    TEST_EXPECT(homie_description_parse(json, &d));
+    TEST_EXPECT(d.property_count == 3);
+    const HomieProperty *level = &d.properties[0];
+    TEST_EXPECT_STR(homie_format_str(&level->format), STR("0:100:5"));
+    TEST_EXPECT(level->format.has_max && level->format.integer_max == 100);
+    TEST_EXPECT_STR(homie_property_unit(level), STR("%"));
+    const HomieProperty *mode = &d.properties[1];
+    TEST_EXPECT(mode->datatype == HOMIE_DATATYPE_ENUM && homie_enum_find(&mode->format, STR("comfort")) == 1);
+    TEST_EXPECT_STR(homie_property_unit(mode), STR_EMPTY);
+    const HomieProperty *light = &d.properties[2];
+    TEST_EXPECT_STR(homie_format_str(&light->format), STR_EMPTY);
+    TEST_EXPECT_STR(homie_property_unit(light), STR("lx"));
+}

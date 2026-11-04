@@ -49,8 +49,21 @@ internal void controller_devices_list_property(const HomieProperty *p, const Hom
     const str node = homie_id_str(&p->node);
     const str id = homie_id_str(&p->id);
     const str datatype = homie_datatype_name(p->datatype);
-    printf("  %.*s/%.*s %.*s%s%s", STR_FMT(node), STR_FMT(id), STR_FMT(datatype), p->is_settable ? " settable" : "", p->is_retained ? "" : " not retained");
-    if(v->is_known)
+    const str format = homie_format_str(&p->format);
+    const str unit = homie_property_unit(p);
+
+    printf("  %.*s/%.*s %.*s", STR_FMT(node), STR_FMT(id), STR_FMT(datatype));
+    if (format.length > 0)
+    {
+        printf(" format %.*s", STR_FMT(format));
+    }
+    if (unit.length > 0)
+    {
+        printf(" unit %.*s", STR_FMT(unit));
+    }
+    printf("%s%s", p->is_settable ? " settable" : "", p->is_retained ? "" : " not retained");
+
+    if (v->is_known)
     {
         printf(" = %.*s\n", STR_FMT(homie_value_str(v)));
     }

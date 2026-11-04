@@ -51,6 +51,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(homie_test_datatype,            "homie datatype") \
 	X(homie_test_description,         "homie description") \
 	X(homie_test_description_invalid, "homie description invalid") \
+	X(homie_test_description_format,  "homie description format") \
 	X(homie_test_property_find,       "homie property find") \
 	X(homie_test_value_keep,          "homie value keep") \
 	X(homie_test_payload,             "homie payload") \
