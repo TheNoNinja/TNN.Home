@@ -27,7 +27,6 @@ str homie_format_str(const HomieFormat *f);
 b32 homie_integer_parse(const HomieFormat *f, str value, i64 *out);
 b32 homie_float_parse(const HomieFormat *f, str value, f64 *out);
 i32 homie_enum_find(const HomieFormat *f, str value);
-
-b32 homie_payload_valid(HomieDatatype datatype, str value);
+b32 homie_payload_valid(HomieDatatype datatype, const HomieFormat *f, str value);
 
 #endif

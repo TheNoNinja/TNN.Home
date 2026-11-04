@@ -15,12 +15,6 @@ internal b32 homie_payload_take(str *s, const u8 c)
     return 0;
 }
 
-internal b32 homie_payload_integer(const str value)
-{
-    i64 number = 0;
-    return str_to_i64(value, &number);
-}
-
 internal u64 homie_payload_take_digits(str *s)
 {
     u64 count = 0;
@@ -310,22 +304,24 @@ i32 homie_enum_find(const HomieFormat *f, const str value)
     return homie_format_find(homie_format_str(f), value);
 }
 
-b32 homie_payload_valid(const HomieDatatype datatype, const str value)
+b32 homie_payload_valid(const HomieDatatype datatype, const HomieFormat *f, const str value)
 {
     if (value.length == 0)
     {
         return 0;
     }
+    i64 integer = 0;
+    f64 number = 0;
 
     switch (datatype)
     {
         case HOMIE_DATATYPE_NONE:     return 0;
         case HOMIE_DATATYPE_BOOLEAN:  return str_equal(value, STR("true")) || str_equal(value, STR("false"));
-        case HOMIE_DATATYPE_INTEGER:  return homie_payload_integer(value);
-        case HOMIE_DATATYPE_FLOAT:    return homie_payload_float(value);
+        case HOMIE_DATATYPE_INTEGER:  return homie_integer_parse(f, value, &integer);
+        case HOMIE_DATATYPE_FLOAT:    return homie_float_parse(f, value, &number);
+        case HOMIE_DATATYPE_ENUM:     return homie_enum_find(f, value) >= 0;
         case HOMIE_DATATYPE_JSON:     return homie_payload_json(value);
         case HOMIE_DATATYPE_STRING:
-        case HOMIE_DATATYPE_ENUM:
         case HOMIE_DATATYPE_COLOR:
         case HOMIE_DATATYPE_DATETIME:
         case HOMIE_DATATYPE_DURATION: return 1;
