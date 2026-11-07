@@ -22,6 +22,14 @@ struct HomieFormat
     u8 text_length;
 };
 
+enum HomieColorModel {
+    HOMIE_COLOR_NONE,
+    HOMIE_COLOR_RGB,
+    HOMIE_COLOR_HSV,
+    HOMIE_COLOR_XYZ
+};
+typedef enum HomieColorModel HomieColorModel;
+
 b32 homie_format_parse(HomieDatatype datatype, str text, HomieFormat *out);
 str homie_format_str(const HomieFormat *f);
 b32 homie_integer_parse(const HomieFormat *f, str value, i64 *out);

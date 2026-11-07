@@ -246,3 +246,24 @@ void homie_test_payload_format(void)
     TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &f, STR("open")));
     TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_FLOAT, &homie_test_no_format, STR("1e999")));
 }
+
+void homie_test_format_color(void)
+{
+    HomieFormat f = {0};
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_COLOR, STR("rgb"), &f));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_COLOR, STR("hsv,xyz,rgb"), &f));
+    TEST_EXPECT_STR(homie_format_str(&f), STR("hsv,xyz,rgb"));
+
+    const str not_colors[] = {
+        STR_EMPTY,
+        STR("rgb,"),
+        STR("rgb,rgb"),
+        STR("rgb,cmyk"),
+        STR("RGB"),
+        STR("rgb, hsv"),
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(not_colors); i++)
+    {
+        TEST_EXPECT(!homie_format_parse(HOMIE_DATATYPE_COLOR, not_colors[i], &f));
+    }
+}

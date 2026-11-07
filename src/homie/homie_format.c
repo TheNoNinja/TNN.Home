@@ -167,6 +167,43 @@ internal u32 homie_format_list(const str text)
     return count;
 }
 
+internal HomieColorModel homie_color_model(const str word)
+{
+    if (str_equal(word, STR("rgb"))) 
+    {
+        return HOMIE_COLOR_RGB;
+    }
+    if (str_equal(word, STR("hsv")))
+    {
+        return HOMIE_COLOR_HSV;
+    }
+    if (str_equal(word, STR("xyz")))
+    {
+        return HOMIE_COLOR_XYZ;
+    }
+    return HOMIE_COLOR_NONE;
+}
+
+internal b32 homie_format_colors(const str text)
+{
+    if (homie_format_list(text) == 0)
+    {
+        return 0;
+    }
+    str rest = text;
+    b32 has_more = 1;
+    while(has_more)
+    {
+        str word = STR_EMPTY;
+        has_more = str_cut(rest, ',', &word, &rest);
+        if (homie_color_model(word) == HOMIE_COLOR_NONE)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 b32 homie_format_parse(const HomieDatatype datatype, const str text, HomieFormat *out)
 {
     *out = (HomieFormat){0};
@@ -187,7 +224,7 @@ b32 homie_format_parse(const HomieDatatype datatype, const str text, HomieFormat
         case HOMIE_DATATYPE_FLOAT:   return text.length == 0 || homie_format_range(datatype, text, out);
         case HOMIE_DATATYPE_ENUM:    return homie_format_list(text) > 0;
         case HOMIE_DATATYPE_BOOLEAN: return text.length == 0 || homie_format_list(text) == 2;
-        case HOMIE_DATATYPE_COLOR:
+        case HOMIE_DATATYPE_COLOR:   return homie_format_colors(text);
         case HOMIE_DATATYPE_STRING:
         case HOMIE_DATATYPE_DATETIME:
         case HOMIE_DATATYPE_DURATION:
