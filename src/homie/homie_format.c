@@ -365,6 +365,17 @@ b32 homie_color_parse(const HomieFormat *f, const str value, HomieColor *out)
     return 1;
 }
 
+b32 homie_string_parse(const str value, str *text)
+{
+    if (value.length == 0)
+    {
+        return 0;
+    }
+    const b32 is_empty = value.length == 1 && value.data[0] == 0;
+    *text = is_empty ? STR_EMPTY : value;
+    return 1;
+}
+
 b32 homie_payload_valid(const HomieDatatype datatype, const HomieFormat *f, const str value)
 {
     if (value.length == 0)
@@ -373,7 +384,8 @@ b32 homie_payload_valid(const HomieDatatype datatype, const HomieFormat *f, cons
     }
     i64 integer = 0;
     f64 number = 0;
-
+    HomieColor color = {0};
+    str text = STR_EMPTY;
     switch (datatype)
     {
         case HOMIE_DATATYPE_NONE:     return 0;
@@ -382,10 +394,10 @@ b32 homie_payload_valid(const HomieDatatype datatype, const HomieFormat *f, cons
         case HOMIE_DATATYPE_FLOAT:    return homie_float_parse(f, value, &number);
         case HOMIE_DATATYPE_ENUM:     return homie_enum_find(f, value) >= 0;
         case HOMIE_DATATYPE_JSON:     return homie_payload_json(value);
-        case HOMIE_DATATYPE_STRING:
-        case HOMIE_DATATYPE_COLOR:
-        case HOMIE_DATATYPE_DATETIME:
-        case HOMIE_DATATYPE_DURATION: return 1;
+        case HOMIE_DATATYPE_STRING:   return homie_string_parse(value, &text);
+        case HOMIE_DATATYPE_COLOR:    return homie_color_parse(f, value, &color);
+        case HOMIE_DATATYPE_DATETIME: return datetime_str_to_ms(value, &integer);
+        case HOMIE_DATATYPE_DURATION: return duration_str_to_s(value, &integer);
     }
 
     return 0;

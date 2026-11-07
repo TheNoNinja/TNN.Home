@@ -13,7 +13,12 @@ internal void controller_page_value(Writer *w, const ControllerDevice *d, const 
     write_bytes(w, STR("\">"));
     if (v->is_known)
     {
-        http_write_escaped(w, homie_value_str(v));
+        str text = homie_value_str(v);
+        if (p->datatype == HOMIE_DATATYPE_STRING)
+        {
+            homie_string_parse(text, &text);
+        }
+        http_write_escaped(w, text);
     }
     else
     {

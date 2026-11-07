@@ -71,6 +71,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(homie_test_format_color,        "homie format color") \
 	X(homie_test_enum_find,           "homie enum find") \
 	X(homie_test_color_parse,         "homie color parse") \
+	X(homie_test_string_parse,        "homie string parse") \
 \
 	X(http_test_request,         "http request") \
 	X(http_test_request_peices,  "http request peices") \

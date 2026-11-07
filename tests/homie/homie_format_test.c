@@ -10,7 +10,7 @@ void homie_test_payload(void)
     TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_NONE, &homie_test_no_format, STR("true")));
     TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_STRING, &homie_test_no_format, STR("hello world")));
     TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_ENUM, &homie_test_no_format, STR("low")));
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_COLOR, &homie_test_no_format, STR("rgb,255,0,0")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_COLOR, &homie_test_no_format, STR("rgb,255,0,0")));
     TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_DATETIME, &homie_test_no_format, STR("1999-10-23T07:00:00Z")));
     TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_DURATION, &homie_test_no_format, STR("PT12M30S")));
     TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_STRING, &homie_test_no_format, STR_EMPTY));
@@ -245,6 +245,12 @@ void homie_test_payload_format(void)
     TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &f, STR("true")));
     TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &f, STR("open")));
     TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_FLOAT, &homie_test_no_format, STR("1e999")));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_COLOR, STR("rgb,hsv"), &f));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_COLOR, &f, STR("hsv,300,50,75")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_COLOR, &f, STR("rgb,256,0,0")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_DATETIME, &homie_test_no_format, STR("2026-02-30T00:00:00Z")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_DURATION, &homie_test_no_format, STR("PT5M")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_STRING, &homie_test_no_format, STR("\0")));
 }
 
 void homie_test_format_color(void)
@@ -304,4 +310,15 @@ void homie_test_color_parse(void)
     TEST_EXPECT(c.model == HOMIE_COLOR_XYZ && c.values[2] >0.409 && c.values[2] < 0.411);
     TEST_EXPECT(!homie_color_parse(&f, STR("xyz,0.7,0.4"), &c));
     TEST_EXPECT(!homie_color_parse(&f, STR("xyz,0.25,0.34,0.41"), &c));
+}
+
+void homie_test_string_parse(void)
+{
+    str text = STR("x");
+    TEST_EXPECT(homie_string_parse(STR("hello"), &text));
+    TEST_EXPECT_STR(text, STR("hello"));
+    TEST_EXPECT(homie_string_parse(STR("\0"), &text));
+    TEST_EXPECT_STR(text, STR_EMPTY);
+    TEST_EXPECT(homie_string_parse(STR("a\0b"), &text) && text.length == 3);
+    TEST_EXPECT(!homie_string_parse(STR_EMPTY, &text));
 }

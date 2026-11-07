@@ -65,7 +65,12 @@ internal void controller_devices_list_property(const HomieProperty *p, const Hom
 
     if (v->is_known)
     {
-        printf(" = %.*s\n", STR_FMT(homie_value_str(v)));
+        str text = homie_value_str(v);
+        if (p->datatype == HOMIE_DATATYPE_STRING)
+        {
+            homie_string_parse(text, &text);
+        }
+        printf(" = %.*s\n", STR_FMT(text));
     }
     else
     {
