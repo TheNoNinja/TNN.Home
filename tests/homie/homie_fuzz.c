@@ -43,7 +43,7 @@ int LLVMFuzzerTestOneInput(const u8 *data, const size_t size)
         if (homie_format_parse((HomieDatatype)d, format, &f))
         {
             ASSERT(str_equal(homie_format_str(&f), format));
-            ASSERT(d == HOMIE_DATATYPE_ENUM || !homie_payload_valid((HomieDatatype)d, &f, rest) || homie_payload_valid((HomieDatatype)d, &none, rest));
+            ASSERT(d == HOMIE_DATATYPE_ENUM || d == HOMIE_DATATYPE_COLOR || !homie_payload_valid((HomieDatatype)d, &f, rest) || homie_payload_valid((HomieDatatype)d, &none, rest));
         }
     }
     i64 integer = 0;
@@ -72,6 +72,31 @@ int LLVMFuzzerTestOneInput(const u8 *data, const size_t size)
             ASSERT(homie_enum_find(&f, v) == index);
             index += 1;
         }
+    }
+    HomieColor color = {0};
+    if (homie_format_parse(HOMIE_DATATYPE_COLOR, format, &f) && homie_color_parse(&f, rest, &color))
+    {
+        const f64 most = color.model == HOMIE_COLOR_RGB ? 255 : color.model == HOMIE_COLOR_HSV ? 100 : 1;
+        ASSERT(color.model != HOMIE_COLOR_NONE);
+        ASSERT(color.values[0] >= 0 && color.values[0] <= (color.model == HOMIE_COLOR_HSV ? 360 : most));
+        ASSERT(color.values[1] >= 0 && color.values[1] <= most);
+        ASSERT(color.values[2] >= 0 && color.values[2] <= most);
+    }
+    const i64 day_ms = 86400000;
+    i64       ms     = 0;
+    if (datetime_str_to_ms(value, &ms))
+    {
+        ASSERT(ms >= -62167219200000 - day_ms && ms < 253402300800000 + day_ms);
+    }
+    i64 seconds = 0;
+    if (duration_str_to_s(value, &seconds))
+    {
+        ASSERT(seconds >= 0);
+    }
+    str text = STR_EMPTY;
+    if (homie_string_parse(value, &text))
+    {
+        ASSERT(str_equal(text, value) || (value.length == 1 && value.data[0] == 0 && text.length == 0));
     }
 
     HomieTopic t = {0};
