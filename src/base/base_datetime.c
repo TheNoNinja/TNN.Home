@@ -16,7 +16,7 @@ b32 is_leap_year(const u32 year)
     return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
 }
 
-b32 datetime_str_to_ms_utc(const str value, i64 *ms)
+b32 datetime_str_to_ms(const str value, i64 *ms)
 {
     str rest = value;
     u32 year = 0;
@@ -37,10 +37,17 @@ b32 datetime_str_to_ms_utc(const str value, i64 *ms)
         return 0;
     }
 
+    const u8 separator = rest.length > 0 ? rest.data[0] : 0;
+    if (separator != 'T' && separator != 't' && separator != ' ')
+    {
+        return 0;
+    }
+    rest = str_skip(rest, 1);
+
     u32 hour = 0;
     u32 minute = 0;
     u32 second = 0;
-    if (!str_take(&rest, 'T') || !str_take_to_u32(&rest, 2, &hour) || !str_take(&rest, ':') || !str_take_to_u32(&rest, 2, &minute))
+    if (!str_take_to_u32(&rest, 2, &hour) || !str_take(&rest, ':') || !str_take_to_u32(&rest, 2, &minute))
     {
         return 0;
     }
@@ -68,7 +75,35 @@ b32 datetime_str_to_ms_utc(const str value, i64 *ms)
             millisecond = millisecond * 10 + (i < count ? (u32)(fraction.data[i] - '0') : 0);
         }
     }
-    str_take(&rest, 'Z');
+
+    const u8 zone = rest.length > 0 ? rest.data[0] : 0;
+    i64 offset = 0;
+    if (zone == 'Z' || zone == 'z')
+    {
+        rest = str_skip(rest, 1);
+    }
+    else if (zone == '+' || zone == '-')
+    {
+        rest = str_skip(rest, 1);
+        u32 zone_hour = 0;
+        u32 zone_minute = 0;
+        if (!str_take_to_u32(&rest, 2, &zone_hour) || !str_take(&rest, ':') || !str_take_to_u32(&rest, 2, &zone_minute) || zone_hour > 23 || zone_minute > 59)
+        {
+            return 0;
+        }
+        offset = zone_hour * TIME_M_PER_H + zone_minute;
+        if (zone == '-')
+        {
+            offset = -offset;
+        }
+    }
+
+    const b32 is_rfc3339 = has_seconds && zone != 0;
+    if (!is_rfc3339 && (separator != 'T' || (zone != 0 && zone != 'Z')))
+    {
+        return 0;
+    }
+    
     if (rest.length > 0)
     {
         return 0;
@@ -79,7 +114,7 @@ b32 datetime_str_to_ms_utc(const str value, i64 *ms)
     {
         days += 1;
     }
-    const i64 seconds = ((days * TIME_H_PER_D + hour) * TIME_M_PER_H + minute) * TIME_S_PER_M + second;
+    const i64 seconds = ((days * TIME_H_PER_D + hour) * TIME_M_PER_H + minute) * TIME_S_PER_M + second - offset * TIME_S_PER_M;
     *ms = seconds * TIME_MS_PER_S + millisecond;
     return 1;
 }

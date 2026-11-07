@@ -15,6 +15,6 @@
 u16 days_before_month(const u16 month);
 i64 days_before_year(const i64 year);
 b32 is_leap_year(const u32 year);
-b32 datetime_str_to_ms_utc(const str value, i64 *ms);
+b32 datetime_str_to_ms(const str value, i64 *ms);
 
 #endif

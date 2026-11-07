@@ -247,15 +247,53 @@ void base_test_reader(void)
 void base_test_datetime_parse(void)
 {
     i64 ms = 1;
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("1970-01-01T00:00:00Z"), &ms) && ms == 0);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("1970-01-02T00:00:01.5"), &ms) && ms == 86401500);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("1969-12-31T23:59:59.999"), &ms) && ms == -1);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("2026-11-05T14:30:00Z"), &ms) && ms == 1793889000000);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("2026-11-05T14:30"), &ms) && ms == 1793889000000);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("2026-11-05T14:30:00.2509"), &ms) && ms == 1793889000250);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("2024-02-29T00:00:00"), &ms) && ms == 1709164800000);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("2000-02-29T00:00:00"), &ms) && ms == 951782400000);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("2016-12-31T23:59:60Z"), &ms) && ms == 1483228800000);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("0000-01-01T00:00:00Z"), &ms) && ms == -62167219200000);
-    TEST_EXPECT(datetime_str_to_ms_utc(STR("9999-12-31T23:59:59Z"), &ms) && ms == 253402300799000);
+    TEST_EXPECT(datetime_str_to_ms(STR("1970-01-01T00:00:00Z"), &ms) && ms == 0);
+    TEST_EXPECT(datetime_str_to_ms(STR("1970-01-02T00:00:01.5"), &ms) && ms == 86401500);
+    TEST_EXPECT(datetime_str_to_ms(STR("1969-12-31T23:59:59.999"), &ms) && ms == -1);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05T14:30:00Z"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05T14:30"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05T14:30:00.2509"), &ms) && ms == 1793889000250);
+    TEST_EXPECT(datetime_str_to_ms(STR("2024-02-29T00:00:00"), &ms) && ms == 1709164800000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2000-02-29T00:00:00"), &ms) && ms == 951782400000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2016-12-31T23:59:60Z"), &ms) && ms == 1483228800000);
+    TEST_EXPECT(datetime_str_to_ms(STR("0000-01-01T00:00:00Z"), &ms) && ms == -62167219200000);
+    TEST_EXPECT(datetime_str_to_ms(STR("9999-12-31T23:59:59Z"), &ms) && ms == 253402300799000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05T15:30:00+01:00"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05T09:00:00-05:30"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05T14:30:00-00:00"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05 14:30:00z"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05t14:30:00Z"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms(STR("2026-11-05T14:30Z"), &ms) && ms == 1793889000000);
+
+    const str not_datetimes[] = {
+        STR("2026-02-29T00:00:00Z"),
+        STR("1900-02-29T00:00:00Z"),
+        STR("2026-04-31T00:00:00Z"),
+        STR("2026-13-01T00:00:00Z"),
+        STR("2026-00-10T00:00:00Z"),
+        STR("2026-11-00T00:00:00Z"),
+        STR("2026-11-05T24:00:00Z"),
+        STR("2026-11-05T14:60:00Z"),
+        STR("2026-11-05T14:30:61Z"),
+        STR("2026-11-05"),
+        STR("2026-1-5T07:05:00Z"),
+        STR("2026-11-05T7:05:00Z"),
+        STR("20261105T143000Z"),
+        STR("2026-W45-4T14:30:00Z"),
+        STR("2026-11-05T14:30:00.Z"),
+        STR("2026-11-05T14:30.5"),
+        STR("2026-11-05T14:30:00+0100"),
+        STR("2026-11-05T14:30:00+24:00"),
+        STR("2026-11-05 14:30:00"),
+        STR("2026-11-05t14:30:00"),
+        STR("2026-11-05T14:30+01:00"),
+        STR("2026-11-05T14:30z"),
+        STR("2026-11-05T14:30:00Z "),
+        STR(" 2026-11-05T14:30:00Z"),
+        STR_EMPTY,
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(not_datetimes); i++)
+    {
+        TEST_EXPECT(!datetime_str_to_ms(not_datetimes[i], &ms));
+    }
 }
