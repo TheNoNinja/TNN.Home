@@ -3,26 +3,28 @@
 
 #include <string.h>
 
+internal const HomieFormat homie_test_no_format = {0};
+
 void homie_test_payload(void)
 {
-    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_NONE, STR("true")));
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_STRING, STR("hello world")));
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_ENUM, STR("low")));
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_COLOR, STR("rgb,255,0,0")));
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_DATETIME, STR("1999-10-23T07:00:00Z")));
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_DURATION, STR("PT12M30S")));
-    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_STRING, STR_EMPTY));
-    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_DURATION, STR_EMPTY));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_NONE, &homie_test_no_format, STR("true")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_STRING, &homie_test_no_format, STR("hello world")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_ENUM, &homie_test_no_format, STR("low")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_COLOR, &homie_test_no_format, STR("rgb,255,0,0")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_DATETIME, &homie_test_no_format, STR("1999-10-23T07:00:00Z")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_DURATION, &homie_test_no_format, STR("PT12M30S")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_STRING, &homie_test_no_format, STR_EMPTY));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_DURATION, &homie_test_no_format, STR_EMPTY));
 }
 
 void homie_test_payload_bool(void)
 {
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, STR("true")));
-    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, STR("false")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &homie_test_no_format, STR("true")));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &homie_test_no_format, STR("false")));
     const str not_booleans[] = { STR("True"), STR("FALSE"), STR("1"), STR("tru"), STR("true "), STR("maybe") };
     for (u32 i = 0; i < ARRAY_COUNT(not_booleans); i++)
     {
-        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, not_booleans[i]));
+        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &homie_test_no_format, not_booleans[i]));
     }
 }
 
@@ -31,12 +33,12 @@ void homie_test_payload_integer(void)
     const str integers[] = { STR("0"), STR("42"), STR("-5"), STR("007"), STR("-0"), STR("9223372036854775807"), STR("-9223372036854775808") };
     for (u32 i = 0; i < ARRAY_COUNT(integers); i++)
     {
-        TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_INTEGER, integers[i]));
+        TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_INTEGER, &homie_test_no_format, integers[i]));
     }
     const str not_integers[] = { STR("21.5"), STR("1e3"), STR("+5"), STR(" 5"), STR("-"), STR("5-"), STR("--5"), STR("9223372036854775808"), STR("-9223372036854775809") };
     for (u32 i = 0; i < ARRAY_COUNT(not_integers); i++)
     {
-        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_INTEGER, not_integers[i]));
+        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_INTEGER, &homie_test_no_format, not_integers[i]));
     }
 }
 
@@ -45,13 +47,13 @@ void homie_test_payload_float(void)
     const str floats[] = { STR("21.5"), STR("-0.25"), STR("21"), STR("1e3"), STR("1.5E-3"), STR("-7e-2"), STR("007.50") };
     for (u32 i = 0; i < ARRAY_COUNT(floats); i++)
     {
-        TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_FLOAT, floats[i]));
+        TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_FLOAT, &homie_test_no_format, floats[i]));
     }
 
     const str not_floats[] = { STR(".5"), STR("5."), STR("-"), STR("1e"), STR("1e-"), STR("1e+3"), STR("+1"), STR("1.2.3"), STR("1,5"), STR(" 1"), STR("1 "), STR("NaN"), STR("Infinity"), STR("0x10"), STR_EMPTY };
     for (u32 i = 0; i < ARRAY_COUNT(not_floats); i++)
     {
-        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_FLOAT, not_floats[i]));
+        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_FLOAT, &homie_test_no_format, not_floats[i]));
     }
 }
 
@@ -60,13 +62,13 @@ void homie_test_payload_json(void)
     const str jsons[] = { STR("{}"), STR("[]"), STR("{\"on\":true,\"level\":[1,2.5]}"), STR(" [ 1 ] ") };
     for (u32 i = 0; i < ARRAY_COUNT(jsons); i++)
     {
-        TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_JSON, jsons[i]));
+        TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_JSON, &homie_test_no_format, jsons[i]));
     }
 
     const str not_jsons[] = { STR("true"), STR("21"), STR("\"text\""), STR("null"), STR("{"), STR("[1,]"),  STR("{} x"), STR_EMPTY };
     for (u32 i = 0; i < ARRAY_COUNT(not_jsons); i++)
     {
-        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_JSON, not_jsons[i]));
+        TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_JSON, &homie_test_no_format, not_jsons[i]));
     }
 }
 
@@ -225,4 +227,22 @@ void homie_test_enum_find(void)
     {
         TEST_EXPECT(homie_enum_find(&f, not_values[i]) == -1);
     }
+}
+
+void homie_test_payload_format(void)
+{
+    HomieFormat f = {0};
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_INTEGER, STR("0:100:5"), &f));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_INTEGER, &f, STR("7")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_INTEGER, &f, STR("150")));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_FLOAT, STR("-1.5:1.5"), &f));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_FLOAT, &f, STR("-1.5")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_FLOAT, &f, STR("2")));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_ENUM, STR("eco,comfort"), &f));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_ENUM, &f, STR("comfort")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_ENUM, &f, STR("ECO")));
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_BOOLEAN, STR("open,close"), &f));
+    TEST_EXPECT(homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &f, STR("true")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &f, STR("open")));
+    TEST_EXPECT(!homie_payload_valid(HOMIE_DATATYPE_FLOAT, &homie_test_no_format, STR("1e999")));
 }

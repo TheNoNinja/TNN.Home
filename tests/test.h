@@ -59,6 +59,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(homie_test_payload_integer,     "homie payload integer") \
 	X(homie_test_payload_float,       "homie payload float") \
 	X(homie_test_payload_json,        "homie payload json") \
+	X(homie_test_payload_format,      "homie payload format") \
 	X(homie_test_format_range,        "homie format range") \
 	X(homie_test_format_invalid,      "homie format invalid") \
 	X(homie_test_format_integer,      "homie format integer") \

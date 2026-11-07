@@ -27,11 +27,52 @@ int LLVMFuzzerTestOneInput(const u8 *data, const size_t size)
     }
 
     const str value = { (u8*)data, size };
+    const HomieFormat none = {0};
     for (u32 d = HOMIE_DATATYPE_INTEGER; d <= HOMIE_DATATYPE_JSON; d++)
     {
-        homie_payload_valid((HomieDatatype)d, value);
+        homie_payload_valid((HomieDatatype)d, &none, value);
     }
-    ASSERT(!homie_payload_valid(HOMIE_DATATYPE_INTEGER, value) || homie_payload_valid(HOMIE_DATATYPE_FLOAT, value));
+    ASSERT(!homie_payload_valid(HOMIE_DATATYPE_INTEGER, &none, value) || homie_payload_valid(HOMIE_DATATYPE_FLOAT, &none, value));
+
+    str format = STR_EMPTY;
+    str rest = STR_EMPTY;
+    str_cut(value, '\n', &format, &rest);
+    HomieFormat f = {0};
+    for (u32 d = HOMIE_DATATYPE_INTEGER; d <= HOMIE_DATATYPE_JSON; d++)
+    {
+        if (homie_format_parse((HomieDatatype)d, format, &f))
+        {
+            ASSERT(str_equal(homie_format_str(&f), format));
+            ASSERT(d == HOMIE_DATATYPE_ENUM || !homie_payload_valid((HomieDatatype)d, &f, rest) || homie_payload_valid((HomieDatatype)d, &none, rest));
+        }
+    }
+    i64 integer = 0;
+    if (homie_format_parse(HOMIE_DATATYPE_INTEGER, format, &f) && homie_integer_parse(&f, rest, &integer))
+    {
+        ASSERT(!f.has_min || integer >= f.integer_min);
+        ASSERT(!f.has_max || integer <= f.integer_max);
+    }
+    f64 number = 0;
+    if (homie_format_parse(HOMIE_DATATYPE_FLOAT, format, &f) && homie_float_parse(&f, rest, &number))
+    {
+        ASSERT(number == number);
+        ASSERT(!f.has_min || !f.has_step || number >= f.float_min - f.float_step);
+        ASSERT(!f.has_max || !f.has_step || number <= f.float_max + f.float_step);
+        ASSERT(f.has_step || ((!f.has_min || number >= f.float_min) && (!f.has_max || number <= f.float_max)));
+    }
+    if (homie_format_parse(HOMIE_DATATYPE_ENUM, format, &f))
+    {
+        str values = format;
+        i32 index = 0;
+        b32 has_more = 1;
+        while (has_more)
+        {
+            str v = STR_EMPTY;
+            has_more = str_cut(values, ',', &v, &values);
+            ASSERT(homie_enum_find(&f, v) == index);
+            index += 1;
+        }
+    }
 
     HomieTopic t = {0};
     if (homie_topic_parse(value, &t))
