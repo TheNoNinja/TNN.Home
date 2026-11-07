@@ -243,3 +243,19 @@ void base_test_reader(void)
     TEST_EXPECT(read_u8(&r) == 0 && r.has_error);
     TEST_EXPECT(read_bytes(&r, 0).length == 0 && r.has_error && r.position == sizeof(buffer));
 }
+
+void base_test_datetime_parse(void)
+{
+    i64 ms = 1;
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("1970-01-01T00:00:00Z"), &ms) && ms == 0);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("1970-01-02T00:00:01.5"), &ms) && ms == 86401500);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("1969-12-31T23:59:59.999"), &ms) && ms == -1);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("2026-11-05T14:30:00Z"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("2026-11-05T14:30"), &ms) && ms == 1793889000000);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("2026-11-05T14:30:00.2509"), &ms) && ms == 1793889000250);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("2024-02-29T00:00:00"), &ms) && ms == 1709164800000);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("2000-02-29T00:00:00"), &ms) && ms == 951782400000);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("2016-12-31T23:59:60Z"), &ms) && ms == 1483228800000);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("0000-01-01T00:00:00Z"), &ms) && ms == -62167219200000);
+    TEST_EXPECT(datetime_str_to_ms_utc(STR("9999-12-31T23:59:59Z"), &ms) && ms == 253402300799000);
+}

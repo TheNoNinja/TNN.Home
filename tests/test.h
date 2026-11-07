@@ -38,6 +38,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(base_test_writer,            "base writer") \
 	X(base_test_write_numbers,     "base write numbers") \
 	X(base_test_reader,            "base reader") \
+	X(base_test_datetime_parse,    "base datetime parse") \
 \
 	X(histogram_test_index,       "histogram index") \
 	X(histogram_test_bounds,      "histogram bounds") \

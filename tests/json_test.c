@@ -1,8 +1,6 @@
 #include "test.h"
 #include "json/json.h"
 
-#include <stdio.h>
-
 void json_test_object(void)
 {
     const str expected = STR("{\"name\":\"light\",\"on\":true,\"off\":false,\"inner\":{\"empty\":{},\"min\":-9223372036854775808,\"max\":9223372036854775807},\"zero\":0}");

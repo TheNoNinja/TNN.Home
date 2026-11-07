@@ -5,6 +5,7 @@
 set(TNN_BASE_SOURCES
     src/base/base_arena.c
     src/base/base_assert.c
+    src/base/base_datetime.c
     src/base/base_log.c
     src/base/base_reader.c
     src/base/base_str.c

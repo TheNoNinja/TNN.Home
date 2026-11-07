@@ -5,43 +5,22 @@
 #include <stdlib.h>
 #include <string.h>
 
-internal b32 homie_payload_take(str *s, const u8 c)
-{
-    if (s->length > 0 && s->data[0] == c)
-    {
-        *s = str_skip(*s, 1);
-        return 1;
-    }
-    return 0;
-}
-
-internal u64 homie_payload_take_digits(str *s)
-{
-    u64 count = 0;
-    while (count < s->length && s->data[count] >= '0' && s->data[count] <= '9')
-    {
-        count += 1;
-    }
-    *s = str_skip(*s, count);
-    return count;
-}
-
 internal b32 homie_payload_float(const str value)
 {
     str rest = value;
-    homie_payload_take(&rest, '-');
-    if (homie_payload_take_digits(&rest) == 0)
+    str_take(&rest, '-');
+    if (str_take_digits(&rest) == 0)
     {
         return 0;
     }
-    if (homie_payload_take(&rest, '.') && homie_payload_take_digits(&rest) == 0)
+    if (str_take(&rest, '.') && str_take_digits(&rest) == 0)
     {
         return 0;
     }
-    if (homie_payload_take(&rest, 'e') || homie_payload_take(&rest, 'E'))
+    if (str_take(&rest, 'e') || str_take(&rest, 'E'))
     {
-        homie_payload_take(&rest, '-');
-        if (homie_payload_take_digits(&rest) == 0)
+        str_take(&rest, '-');
+        if (str_take_digits(&rest) == 0)
         {
             return 0;
         }
@@ -69,7 +48,7 @@ internal b32 homie_float_read(const str text, f64 *out)
         return 0;
     }
     str digits = text;
-    const b32 is_negative = homie_payload_take(&digits, '-');
+    const b32 is_negative = str_take(&digits, '-');
     while (digits.length > 1 && digits.data[0] == '0' && digits.data[1] >= '0' && digits.data[1] <= '9')
     {
         digits = str_skip(digits, 1);

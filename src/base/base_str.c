@@ -36,6 +36,27 @@ str str_skip(const str s, const u64 count)
     return (str){ s.data + count, s.length - count};
 }
 
+b32 str_take(str *s, const u8 c)
+{
+    if (s->length > 0 && s->data[0] == c)
+    {
+        *s = str_skip(*s, 1);
+        return 1;
+    }
+    return 0;
+}
+
+u64 str_take_digits(str *s)
+{
+    u64 count = 0;
+    while (count < s->length && s->data[count] >= '0' && s->data[count] <= '9')
+    {
+        count += 1;
+    }
+    *s = str_skip(*s, count);
+    return count;
+}
+
 str str_trim_start(const str s)
 {
     str trimmed = s;
@@ -92,6 +113,27 @@ b32 str_cut(const str s, const u8 seperator, str *before, str *after)
 str str_from_cstr(const char *s)
 {
     return (str){ .data = (u8*)s, .length = strlen(s) };
+}
+
+b32 str_take_to_u32(str *s, const u32 count, u32 *value)
+{
+    if (s->length < count)
+    {
+        return 0;
+    }
+    u32 number = 0;
+    for (u32 i = 0; i < count; i++)
+    {
+        const u8 c = s->data[i];
+        if (c < '0' || c > '9')
+        {
+            return 0;
+        }
+        number = number * 10 + (u32)(c - '0');
+    }
+    *s = str_skip(*s, count);
+    *value = number;
+    return 1;
 }
 
 b32 str_to_u64(const str s, u64 *value)
