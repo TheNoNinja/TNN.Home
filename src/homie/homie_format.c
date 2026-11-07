@@ -341,6 +341,51 @@ i32 homie_enum_find(const HomieFormat *f, const str value)
     return homie_format_find(homie_format_str(f), value);
 }
 
+internal const f64 homie_color_max[][3] = {
+    [HOMIE_COLOR_RGB] = { 255, 255, 255 },
+    [HOMIE_COLOR_HSV] = { 360, 100, 100 },
+    [HOMIE_COLOR_XYZ] = { 1, 1 },
+};
+
+b32 homie_color_parse(const HomieFormat *f, const str value, HomieColor *out)
+{
+    str word = STR_EMPTY;
+    str rest = STR_EMPTY;
+    str_cut(value, ',', &word, &rest);
+    HomieColor color = { .model = homie_color_model(word) };
+    if (color.model == HOMIE_COLOR_NONE || homie_format_find(homie_format_str(f), word) < 0)
+    {
+        return 0;
+    }
+
+    const u32 count = color.model == HOMIE_COLOR_XYZ ? 2 : 3;
+    for (u32 i = 0; i < count; i++)
+    {
+        str number = STR_EMPTY;
+        const b32 has_more = str_cut(rest, ',', &number, &rest);
+        if (has_more != (i + 1 < count))
+        {
+            return 0;
+        }
+        f64 x = 0;
+        if (!homie_float_read(number, &x) || x < 0 || x > homie_color_max[color.model][i])
+        {
+            return 0;
+        }
+        color.values[i] = x;
+    }
+    if (color.model == HOMIE_COLOR_XYZ)
+    {
+        color.values[2] = 1 - color.values[0] - color.values[1];
+        if (color.values[2] < 0)
+        {
+            return 0;
+        }
+    }
+    *out = color;
+    return 1;
+}
+
 b32 homie_payload_valid(const HomieDatatype datatype, const HomieFormat *f, const str value)
 {
     if (value.length == 0)

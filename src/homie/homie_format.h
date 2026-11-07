@@ -30,11 +30,19 @@ enum HomieColorModel {
 };
 typedef enum HomieColorModel HomieColorModel;
 
+typedef struct HomieColor HomieColor;
+struct HomieColor 
+{
+    HomieColorModel model;
+    f64 values[3];
+};
+
 b32 homie_format_parse(HomieDatatype datatype, str text, HomieFormat *out);
 str homie_format_str(const HomieFormat *f);
 b32 homie_integer_parse(const HomieFormat *f, str value, i64 *out);
 b32 homie_float_parse(const HomieFormat *f, str value, f64 *out);
 i32 homie_enum_find(const HomieFormat *f, str value);
+b32 homie_color_parse(const HomieFormat *f, str value, HomieColor *out);
 b32 homie_payload_valid(HomieDatatype datatype, const HomieFormat *f, str value);
 
 #endif

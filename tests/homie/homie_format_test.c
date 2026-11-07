@@ -267,3 +267,41 @@ void homie_test_format_color(void)
         TEST_EXPECT(!homie_format_parse(HOMIE_DATATYPE_COLOR, not_colors[i], &f));
     }
 }
+
+void homie_test_color_parse(void)
+{
+    HomieFormat f = {0};
+    HomieColor c = {0};
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_COLOR, STR("rgb,hsv"), &f));
+    TEST_EXPECT(homie_color_parse(&f, STR("rgb,255,0,127.5"), &c));
+    TEST_EXPECT(c.model == HOMIE_COLOR_RGB && c.values[0] == 255 && c.values[1] == 0 && c.values[2] == 127.5);
+    TEST_EXPECT(homie_color_parse(&f, STR("hsv,300,50,75"), &c));
+    TEST_EXPECT(c.model == HOMIE_COLOR_HSV && c.values[0] == 300 && c.values[1] == 50 && c.values[2] == 75);
+
+    const str not_colors[] = {
+        STR("rgb,256,0,0"),
+        STR("rgb,-1,0,0"),
+        STR("hsv,361,0,0"),
+        STR("hsv,0,101,0"),
+        STR("rgb,255,0"),
+        STR("rgb,255,0,0,0"),
+        STR("rgb,255,0,0,"),
+        STR("rgb, 255,0,0"),
+        STR("rgb,,0,0"),
+        STR("xyz,256,0,0"), // This one is valid but not with the rgb or hsv format. XYZ is tested below
+        STR("cmyk,256,0,0"),
+        STR("rgb"),
+        STR_EMPTY,
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(not_colors); i++)
+    {
+        TEST_EXPECT(!homie_color_parse(&f, not_colors[i], &c));
+    }
+
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_COLOR, STR("xyz"), &f));
+    TEST_EXPECT(homie_color_parse(&f, STR("xyz,0.25,0.34"), &c));
+    TEST_EXPECT(c.model == HOMIE_COLOR_XYZ && c.values[2] >0.409 && c.values[2] < 0.411);
+    TEST_EXPECT(!homie_color_parse(&f, STR("xyz,0.7,0.4"), &c));
+    TEST_EXPECT(!homie_color_parse(&f, STR("xyz,0.25,0.34,0.41"), &c));
+}
