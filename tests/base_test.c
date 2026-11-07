@@ -297,3 +297,34 @@ void base_test_datetime_parse(void)
         TEST_EXPECT(!datetime_str_to_ms(not_datetimes[i], &ms));
     }
 }
+
+void base_test_duration_parse(void)
+{
+    i64 s = -1;
+    TEST_EXPECT(duration_str_to_s(STR("PT12H5M46S"), &s) && s == 43546);
+    TEST_EXPECT(duration_str_to_s(STR("PT5M"), &s) && s == 300);
+    TEST_EXPECT(duration_str_to_s(STR("PT90M"), &s) && s == 5400);
+    TEST_EXPECT(duration_str_to_s(STR("PT1H30S"), &s) && s == 3630);
+    TEST_EXPECT(duration_str_to_s(STR("PT0S"), &s) && s == 0);
+    TEST_EXPECT(duration_str_to_s(STR("PT2562047788015215H"), &s) && s == 2562047788015215 * 3600);
+
+    const str not_durations[] = {
+        STR("PT2562047788015216H"),
+        STR("PT"),
+        STR("P1D"),
+        STR("P1DT2H"),
+        STR("PT1.5S"),
+        STR("PT-5S"),
+        STR("PT5M3H"),
+        STR("PT1H1H"),
+        STR("pt5m"),
+        STR("5M"),
+        STR("PT5"),
+        STR("PT5M "),
+        STR_EMPTY,
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(not_durations); i++)
+    {
+        TEST_EXPECT(!duration_str_to_s(not_durations[i], &s));
+    }
+}

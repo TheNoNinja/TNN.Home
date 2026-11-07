@@ -118,3 +118,38 @@ b32 datetime_str_to_ms(const str value, i64 *ms)
     *ms = seconds * TIME_MS_PER_S + millisecond;
     return 1;
 }
+
+b32 duration_str_to_s(const str value, i64 *s)
+{
+    str rest = value;
+    if (!str_take(&rest, 'P') || !str_take(&rest, 'T') ||  rest.length == 0)
+    {
+        return 0;
+    }
+
+    const u8  letters[3] = { 'H',  'M', 'S' };
+    const i64 sizes[3]   = { 3600, 60,  1   };
+    i64 total = 0;
+    for (u32 i = 0; i < 3; i++)
+    {
+        str after = rest;
+        const u64 count = str_take_digits(&after);
+        if (count == 0 || !str_take(&after, letters[i]))
+        {
+            continue;
+        }
+        i64 number = 0;
+        if (!str_to_i64((str){ rest.data, count }, &number) || number > (INT64_MAX - total) / sizes[i])
+        {
+            return 0;
+        }
+        total += number * sizes[i];
+        rest = after;
+    }
+    if (rest.length > 0)
+    {
+        return 0;
+    }
+    *s = total;
+    return 1;
+}
