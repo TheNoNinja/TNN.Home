@@ -129,7 +129,7 @@ void device_test_description(void)
     TEST_EXPECT_STR(description, STR(
         "{"
             "\"homie\":\"5.0\","
-            "\"version\":0,"
+            "\"version\":2302010852,"
             "\"name\":\"TNN virtual light\","
             "\"nodes\":{"
                 "\"lamp\":{"
@@ -178,6 +178,13 @@ void device_test_description(void)
     TEST_EXPECT(homie_property_find(&parsed, STR("room"), STR("level")) < 0);
     u64 index = 0;
     TEST_EXPECT(str_find(description, STR("\"name\":\"Test \\\"device\\\"\""), &index));
+
+    const i64 version = parsed.version;
+    TEST_EXPECT(homie_description_parse(device_description_build(d, json, sizeof(json)), &parsed));
+    TEST_EXPECT(version > 0 && parsed.version == version);
+    device_property_set_unit(d, power, STR("kW"));
+    TEST_EXPECT(homie_description_parse(device_description_build(d, json, sizeof(json)), &parsed));
+    TEST_EXPECT(version > 0 && parsed.version != version);    
 
     TEST_EXPECT(device_description_build(d, json, 100).length == 0);
     device_add_property(d, room, STR("scene"), STR_EMPTY, HOMIE_DATATYPE_ENUM);

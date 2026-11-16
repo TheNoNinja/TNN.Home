@@ -275,6 +275,18 @@ internal void device_description_write(const Device *d, JsonWriter *w, const i64
     json_write_object_end(w);
 }
 
+// http://www.isthe.com/chongo/tech/comp/fnv/
+internal u32 device_hash(const str bytes)
+{
+    u32 hash = 2166136261u;
+    for (u64 i = 0; i < bytes.length; i++)
+    {
+        hash ^= bytes.data[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
 str device_description_build(const Device *d, u8 *buffer, const u64 capacity)
 {
     if (d->has_error)
@@ -294,6 +306,9 @@ str device_description_build(const Device *d, u8 *buffer, const u64 capacity)
 
     JsonWriter w = json_writer_create(buffer, capacity);
     device_description_write(d, &w, 0);
+    const u32 version_hash = device_hash(writer_to_str(&w.out));
+     w = json_writer_create(buffer, capacity);
+    device_description_write(d, &w, version_hash);
     if (w.out.has_overflown)
     {
         LOG_ERROR("device '%.*s' description does not fit in %u bytes", STR_FMT(homie_id_str(&d->id)), (unsigned)capacity);
