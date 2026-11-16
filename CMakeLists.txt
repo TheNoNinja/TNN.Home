@@ -22,6 +22,10 @@ add_library(tnn_base INTERFACE)
 target_sources(tnn_base INTERFACE ${TNN_BASE_SOURCES})
 target_include_directories(tnn_base INTERFACE src)
 
+add_library(tnn_device INTERFACE)
+target_sources(tnn_device INTERFACE ${TNN_DEVICE_SOURCES})
+target_link_libraries(tnn_device INTERFACE tnn_homie tnn_mqtt)
+
 add_library(tnn_histogram INTERFACE)
 target_sources(tnn_histogram INTERFACE ${TNN_HISTOGRAM_SOURCES})
 target_link_libraries(tnn_histogram INTERFACE tnn_base)
@@ -101,7 +105,7 @@ add_executable(tnn_tests
     ${TNN_TESTS_PLATFORM_SOURCES}    
 )
 target_include_directories(tnn_tests PRIVATE tests)
-target_link_libraries(tnn_tests PRIVATE tnn_histogram tnn_homie tnn_http tnn_loop tnn_mqtt tnn_platform)
+target_link_libraries(tnn_tests PRIVATE tnn_device tnn_histogram tnn_homie tnn_http tnn_loop tnn_mqtt tnn_platform)
 
 option (TNN_FUZZ "Build the libFuzzer target (Clang only)" OFF)
 if(TNN_FUZZ)
