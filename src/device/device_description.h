@@ -12,6 +12,8 @@
 #define DEVICE_RX_PACKET_MAX KB(4)
 #define DEVICE_TX_MAX KB(4)
 #define DEVICE_DESCRIPTION_MAX KB(2)
+#define DEVICE_KEEP_ALIVE_SECONDS 10
+#define DEVICE_DOMAIN "homie"
 
 enum DeviceNodeRef
 {
@@ -59,7 +61,9 @@ struct Device
     u32 node_count;
     DeviceProperty properties[DEVICE_PROPERTY_MAX + 1];
     u32 property_count;
+    u16 set_subscription;
     b32 has_error;
+    b32 has_failed;
     u8 rx[DEVICE_RX_MAX];
     u8 tx[DEVICE_TX_MAX];
     u8 description[DEVICE_DESCRIPTION_MAX];
@@ -72,6 +76,8 @@ void device_property_is_settable(Device *d, DevicePropertyRef property_ref, b32 
 void device_property_has_target(Device *d, DevicePropertyRef property_ref, b32 has_target);
 void device_property_set_format(Device *d, DevicePropertyRef property_ref, str format);
 void device_property_set_unit(Device *d, DevicePropertyRef property_ref, str unit);
-
 str device_description_build(const Device *d, u8 *buffer, u64 capacity);
+str device_topic(const Device *d, u8 *buffer, HomieTopicKind kind, DevicePropertyRef property);
+void device_nil_check(Device *d);
+
 #endif

@@ -1,0 +1,10 @@
+#ifndef DEVICE_CONNECTION_H
+#define DEVICE_CONNECTION_H
+
+#include "device/device_description.h"
+
+b32 device_connect(Device *d, const char *ip, u16 port);
+b32 device_announce(Device *d);
+b32 device_wait(Device *d);
+
+#endif

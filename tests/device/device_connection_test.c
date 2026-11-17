@@ -1,0 +1,75 @@
+#include "test.h"
+#include "device/device_test.h"
+
+internal Device device_test_connection_device;
+
+void device_test_start(Device *d, DeviceTestBroker *broker)
+{
+    PlatformHandle ends[2];
+    TEST_EXPECT(platform_socket_pair(ends));
+    d->client = mqtt_client_create(d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
+    d->client.connection.state = MQTT_CONNECTION_CONNECTED;
+    d->client.sock = ends[0];
+    loop_watch(&d->client.loop, ends[0]);
+    broker->end = ends[1];
+    broker->framer = mqtt_framer_create(broker->bytes, sizeof(broker->bytes), sizeof(broker->bytes));
+}
+
+b32 device_test_take(DeviceTestBroker *broker, MqttFixedHeader *header, str *body)
+{
+    if (mqtt_framer_next(&broker->framer, header, body))
+    {
+        return 1;
+    }
+    const i64 count = platform_receive(broker->end, mqtt_framer_space(&broker->framer));
+    if (count > 0)
+    {
+        mqtt_framer_received(&broker->framer, (u64)count);
+    }
+    return mqtt_framer_next(&broker->framer, header, body);
+}
+
+MqttPublish device_test_take_publish(DeviceTestBroker *broker)
+{
+    MqttFixedHeader header = {0};
+    str body = STR_EMPTY;
+    MqttPacket packet = {0};
+    if (!device_test_take(broker, &header, &body) || header.type != MQTT_PUBLISH || !mqtt_packet_parse(header, body, &packet))
+    {
+        return (MqttPublish){0};
+    }
+    return packet.publish;
+}
+
+void device_test_lifecycle(void)
+{
+    Device *d = &device_test_connection_device;
+    DeviceTestBroker broker = {0};
+    device_create(d, STR("tnn-test-1"), STR("Test device"));
+    const DeviceNodeRef light = device_add_node(d, STR("light"), STR("Light"));
+    const DevicePropertyRef on = device_add_property(d, light, STR("on"), STR("On"), HOMIE_DATATYPE_BOOLEAN);
+    device_property_is_settable(d, on, 1);
+    device_test_start(d, &broker);
+
+    TEST_EXPECT(device_announce(d));
+    MqttPublish m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$state"));
+    TEST_EXPECT_STR(m.payload, STR("init"));
+    TEST_EXPECT(m.is_retained);
+    m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$description"));
+    TEST_EXPECT(str_starts_with(m.topic, STR("{\"homie\":\"5.0\",\"version\":")) && m.is_retained);
+    TEST_EXPECT(d->set_subscription == 1 && device_test_take_publish(&broker).topic.length == 0);
+
+    const u8 suback[] = { 0x90, 0x03, 0x00, 0x01, 0x00 };
+    TEST_EXPECT(platform_send(broker.end, (str){ (u8*)suback, sizeof(suback) }) == sizeof(suback));
+    TEST_EXPECT(device_wait(d));
+    MqttFixedHeader header = {0};
+    str body = STR_EMPTY;
+    TEST_EXPECT(device_test_take(&broker, &header, &body) && header.type == MQTT_SUBSCRIBE);
+    Reader r = reader_create(body.data, body.length);
+    TEST_EXPECT(read_u16_be(&r) == 1);
+    TEST_EXPECT_STR(mqtt_read_str(&r), STR("homie/5/tnn-test-1/+/+/set"));
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+}

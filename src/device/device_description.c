@@ -153,7 +153,7 @@ internal b32 device_is_zero(const void *memory, const u64 count)
     return 1;
 }
 
-internal void device_nil_check(Device *d)
+void device_nil_check(Device *d)
 {
     DeviceNode *node = &d->nodes[DEVICE_NODE_NIL];
     DeviceProperty *property = &d->properties[DEVICE_PROPERTY_NIL];
@@ -315,4 +315,16 @@ str device_description_build(const Device *d, u8 *buffer, const u64 capacity)
         return STR_EMPTY;
     }
     return writer_to_str(&w.out);
+}
+
+str device_topic(const Device *d, u8 *buffer, const HomieTopicKind kind, const DevicePropertyRef property)
+{
+    HomieTopic t = { .kind = kind, .domain = STR(DEVICE_DOMAIN), .device = homie_id_str(&d->id) };
+    if (property != DEVICE_PROPERTY_NIL && (u32)property <= d->property_count)
+    {
+        const DeviceProperty *p = &d->properties[property];
+        t.node = homie_id_str(&d->nodes[p->node_ref].id);
+        t.property = homie_id_str(&p->id);
+    }
+    return homie_topic_build(buffer, HOMIE_TOPIC_MAX, &t);
 }

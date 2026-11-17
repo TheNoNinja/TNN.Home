@@ -13,6 +13,7 @@ set(TNN_BASE_SOURCES
 )
 
 set(TNN_DEVICE_SOURCES
+    src/device/device_connection.c
     src/device/device_description.c
 )
 
@@ -80,6 +81,7 @@ set(TNN_TESTS_PURE_SOURCES
 )
 
 set(TNN_TESTS_PLATFORM_SOURCES
+    tests/device/device_connection_test.c
     tests/device/device_description_test.c
     tests/loop_test.c
     tests/mqtt/mqtt_client_test.c
