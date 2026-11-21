@@ -73,3 +73,106 @@ void device_test_values(void)
     platform_close(&d->client.sock);
     platform_close(&broker.end);
 }
+
+internal void device_test_values_ready(Device *d, DeviceTestBroker *broker, DevicePropertyRef *properties)
+{
+    device_create(d, STR("tnn-test-1"), STR_EMPTY);
+    const DeviceNodeRef light = device_add_node(d, STR("light"), STR_EMPTY);
+    const str ids[] = {
+        STR("on"),
+        STR("level"),
+        STR("warmth"),
+        STR("mode"),
+        STR("color"),
+        STR("wake"),
+        STR("timer"),
+        STR("label"),
+        STR("scene"),
+    };
+    const HomieDatatype datatypes[] = {
+        HOMIE_DATATYPE_BOOLEAN,
+        HOMIE_DATATYPE_INTEGER,
+        HOMIE_DATATYPE_FLOAT,
+        HOMIE_DATATYPE_ENUM,
+        HOMIE_DATATYPE_COLOR,
+        HOMIE_DATATYPE_DATETIME,
+        HOMIE_DATATYPE_DURATION,
+        HOMIE_DATATYPE_STRING,
+        HOMIE_DATATYPE_JSON,
+    };
+
+    for(u32 i = 0; i < ARRAY_COUNT(ids); i++)
+    {
+        properties[i] = device_add_property(d, light, ids[i], STR_EMPTY, datatypes[i]);
+        device_property_is_settable(d, properties[i], 1);
+    }
+    device_property_has_target(d, properties[0], 1);
+    device_property_set_format(d, properties[1], STR("0:100:5"));
+    device_property_set_format(d, properties[2], STR("0:1:0.25"));
+    device_property_set_format(d, properties[3], STR("eco,comfort"));
+    device_property_set_format(d, properties[4], STR("rgb,hsv"));
+    device_add_property(d, light, STR("power"), STR_EMPTY, HOMIE_DATATYPE_FLOAT);
+    device_test_start(d, broker);
+    const u8 suback[] = { 0x90, 0x03, 0x00, 0x01, 0x00 };
+    DeviceEvent event = {0};
+    TEST_EXPECT(device_announce(d));
+    TEST_EXPECT(platform_send(broker->end, (str){ (u8*)suback, sizeof(suback) }) == sizeof(suback));
+    TEST_EXPECT(device_wait(d) && !device_next(d, &event));
+    MqttFixedHeader header = {0};
+    str body = STR_EMPTY;
+    u32 count = 0;
+    while (device_test_take(broker, &header, &body))
+    {
+        count += 1;
+    }
+    TEST_EXPECT(count == 4);
+}
+
+internal b32 device_test_values_set(Device *d, const DeviceTestBroker *broker, const str topic, const str payload, DeviceEvent *event)
+{
+    device_test_publish(broker, topic, payload);
+    return device_wait(d) && device_next(d, event);
+}
+
+void device_test_set_invalid(void)
+{
+    Device *d = &device_test_values_device;
+    DeviceTestBroker broker = {0};
+    DeviceEvent event = {0};
+    DevicePropertyRef p[9];
+    device_test_values_ready(d, &broker, p);
+
+    const str refused[][2] = {
+        { STR("homie/5/tnn-test-1/light/on/set"), STR("maybe") },
+        { STR("homie/5/tnn-test-1/light/on/set"), STR_EMPTY },
+        { STR("homie/5/tnn-test-1/light/level/set"), STR("150") },
+        { STR("homie/5/tnn-test-1/light/mode/set"), STR("Eco") },
+        { STR("homie/5/tnn-test-1/light/color/set"), STR("xyz,0.25,0.34") },
+        { STR("homie/5/tnn-test-1/light/label/set"), STR("abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ123") },
+        { STR("homie/5/tnn-test-1/light/power/set"), STR("21.5") },
+        { STR("homie/5/tnn-test-1/light/dim/set"), STR("5") },
+        { STR("homie/5/tnn-test-1/attic/on/set"), STR("true") },
+        { STR("homie/5/tnn-test-9/light/on/set"), STR("true") },
+        { STR("homie/5/tnn-test-1/light/on"), STR("true") },
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(refused); i++)
+    {
+        TEST_EXPECT(!device_test_values_set(d, &broker, refused[i][0], refused[i][1], &event));
+        TEST_EXPECT(event.property_ref == DEVICE_PROPERTY_NIL);
+        TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+    }
+    TEST_EXPECT(!d->has_failed);
+
+    const u8 suback[] = { 0x90, 0x03, 0x00, 0x07, 0x00 };
+    TEST_EXPECT(platform_send(broker.end, (str){ (u8*)suback, sizeof(suback) }) == sizeof(suback));
+    TEST_EXPECT(device_wait(d) && !device_next(d, &event));
+    TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+
+    TEST_EXPECT(device_test_values_set(d, &broker, STR("homie/5/tnn-test-1/light/level/set"), STR("42"), &event));
+    TEST_EXPECT(event.property_ref == p[1]);
+    TEST_EXPECT_STR(event.payload, STR("42"));
+
+    TEST_EXPECT(device_close(d, 1) == 0);
+    platform_close(&broker.end);
+}

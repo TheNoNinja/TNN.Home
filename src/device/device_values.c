@@ -1,4 +1,5 @@
 #include "device/device_values.h"
+#include "device/device_connection.h"
 
 internal b32 device_publish(Device *d, const DevicePropertyRef property, const HomieTopicKind kind)
 {
@@ -76,3 +77,59 @@ b32 device_values_publish(Device *d)
     return ok;
 }
 
+internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *event)
+{
+    *event = (DeviceEvent){0};
+    HomieTopic t = {0};
+    if (!homie_topic_parse(m.topic, &t) || t.kind != HOMIE_TOPIC_SET || !str_equal(t.domain, STR(DEVICE_DOMAIN)) || !str_equal(t.device, homie_id_str(&d->id)))
+    {
+        LOG_WARN("device '%.*s' received a message on topic '%.*s' which is not theirs", STR_FMT(t.device), STR_FMT(m.topic));
+        return 0;
+    }
+
+    const DevicePropertyRef property_ref = device_property_find(d, t.node, t.property);
+    if (property_ref == DEVICE_PROPERTY_NIL)
+    {
+        LOG_WARN("device '%.*s' has no property for topic '%.*s'", STR_FMT(t.device), STR_FMT(m.topic));
+        return 0;
+    }
+
+    DeviceProperty *property = &d->properties[property_ref];
+    if (!property->is_settable)
+    {
+        LOG_WARN("device '%.*s' node '%.*s' property '%.*s' is not settable", STR_FMT(t.device), STR_FMT(t.node), STR_FMT(t.property));
+        return 0;
+    }
+
+    if (m.payload.length > HOMIE_VALUE_MAX)
+    {
+        LOG_WARN("device '%.*s' node '%.*s' property '%.*s' recieved a value of %lu bytes which is larger as the maximum of %u bytes", STR_FMT(t.device), STR_FMT(t.node), STR_FMT(t.property), m.payload.length, HOMIE_VALUE_MAX);
+        return 0;
+    }
+
+    if (!homie_payload_valid(property->datatype, &property->format, m.payload))
+    {
+        LOG_WARN("device '%.*s' node '%.*s' property '%.*s' value '%.*s' is no valid %.*s%s%.*s", STR_FMT(t.device), STR_FMT(t.node), STR_FMT(t.property), STR_FMT(m.payload), STR_FMT(homie_datatype_name(property->datatype)), property->format.text_length > 0 ? " of format " : "", STR_FMT(homie_format_str(&property->format)));
+        return 0;
+    }
+    event->property_ref = property_ref;
+    event->payload = m.payload;
+    return 1;
+}
+
+b32 device_next(Device *d, DeviceEvent *event)
+{
+    MqttPacket packet = {0};
+    while (!d->has_failed && mqtt_connection_next(&d->client.connection, &packet))
+    {
+        if (packet.type == MQTT_SUBACK)
+        {
+            device_subscribed(d, packet.packet_id);
+        }
+        else if (packet.type == MQTT_PUBLISH && device_set_handle(d, packet.publish, event))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}

@@ -74,6 +74,7 @@ struct Device
 void device_create(Device *d, str id, str name);
 DeviceNodeRef device_add_node(Device *d, str id, str name);
 DevicePropertyRef device_add_property(Device *d, DeviceNodeRef node_ref, str id, str name, HomieDatatype datatype);
+DevicePropertyRef device_property_find(const Device *d, str node, str property);
 DeviceProperty *device_property_at(Device *d, DevicePropertyRef property_ref);
 void device_property_is_settable(Device *d, DevicePropertyRef property_ref, b32 is_settable);
 void device_property_has_target(Device *d, DevicePropertyRef property_ref, b32 has_target);

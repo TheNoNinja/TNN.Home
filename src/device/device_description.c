@@ -46,7 +46,7 @@ internal DeviceNodeRef device_node_find(const Device *d, const str id)
     return DEVICE_NODE_NIL;
 }
 
-internal DevicePropertyRef device_property_find(const Device *d, const str node, const str property)
+DevicePropertyRef device_property_find(const Device *d, const str node, const str property)
 {
     for (u32 i = 1; i <= d->property_count; i++)
     {

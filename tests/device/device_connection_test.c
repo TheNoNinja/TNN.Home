@@ -3,6 +3,14 @@
 
 internal Device device_test_connection_device;
 
+void device_test_publish(const DeviceTestBroker *broker, const str topic, str payload)
+{
+    u8 bytes[256];
+    Writer w = writer_create(bytes, sizeof(bytes));
+    mqtt_write_publish(&w, topic, payload, 0);
+    TEST_EXPECT(!w.has_overflown && platform_send(broker->end, writer_to_str(&w)) == (i64)w.length);
+}
+
 void device_test_start(Device *d, DeviceTestBroker *broker)
 {
     PlatformHandle ends[2];
@@ -70,6 +78,14 @@ void device_test_lifecycle(void)
     Reader r = reader_create(body.data, body.length);
     TEST_EXPECT(read_u16_be(&r) == 1);
     TEST_EXPECT_STR(mqtt_read_str(&r), STR("homie/5/tnn-test-1/+/+/set"));
+
+    DeviceEvent event = {0};
+    TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+    TEST_EXPECT(!device_next(d, &event) && d->set_subscription == 0);
+    m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$state"));
+    TEST_EXPECT_STR(m.payload, STR("ready"));
+    TEST_EXPECT(m.is_retained);
 
     TEST_EXPECT(device_close(d, 1) == 0 && d->client.sock.value == 0);
     m = device_test_take_publish(&broker);

@@ -3,9 +3,17 @@
 
 #include "device/device_description.h"
 
+typedef struct DeviceEvent DeviceEvent;
+struct DeviceEvent
+{
+    DevicePropertyRef property_ref;
+    str payload;
+};
+
 b32 device_set_str(Device *d, DevicePropertyRef property_ref, str value);
 b32 device_set_bool(Device *d, DevicePropertyRef property_ref, b32 value);
 b32 device_set_i64(Device *d, DevicePropertyRef property_ref, i64 value);
 b32 device_values_publish(Device *d);
+b32 device_next(Device *d, DeviceEvent *event);
 
 #endif
