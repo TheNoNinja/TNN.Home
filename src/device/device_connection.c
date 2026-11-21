@@ -22,7 +22,7 @@ b32 device_announce(Device *d)
         if (d->properties[i].is_settable)
         {
             has_settable = 1;
-            return;
+            break;
         }
     }
     if (!has_settable)

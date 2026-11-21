@@ -124,6 +124,7 @@ u32 test_run(const TestCase *cases, u32 count);
 #define TEST_LIST_PLATFORM(X) \
 	X(device_test_add,         "device add") \
 	X(device_test_description, "device description") \
+	X(device_test_lifecycle,   "device lifecycle") \
 \
     X(loop_test_timeout,       "loop timeout") \
 	X(loop_test_timer_fires,   "loop timer fires") \

@@ -58,7 +58,7 @@ void device_test_lifecycle(void)
     TEST_EXPECT(m.is_retained);
     m = device_test_take_publish(&broker);
     TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$description"));
-    TEST_EXPECT(str_starts_with(m.topic, STR("{\"homie\":\"5.0\",\"version\":")) && m.is_retained);
+    TEST_EXPECT(str_starts_with(m.payload, STR("{\"homie\":\"5.0\",\"version\":")) && m.is_retained);
     TEST_EXPECT(d->set_subscription == 1 && device_test_take_publish(&broker).topic.length == 0);
 
     const u8 suback[] = { 0x90, 0x03, 0x00, 0x01, 0x00 };
@@ -70,6 +70,25 @@ void device_test_lifecycle(void)
     Reader r = reader_create(body.data, body.length);
     TEST_EXPECT(read_u16_be(&r) == 1);
     TEST_EXPECT_STR(mqtt_read_str(&r), STR("homie/5/tnn-test-1/+/+/set"));
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+
+    device_create(d, STR("tnn-test-2"), STR_EMPTY);
+    device_add_property(d, device_add_node(d, STR("sensor"), STR_EMPTY), STR("temperature"), STR_EMPTY, HOMIE_DATATYPE_FLOAT);
+    device_test_start(d, &broker);
+    TEST_EXPECT(device_announce(d) && d->set_subscription == 0);
+    device_test_take_publish(&broker);
+    device_test_take_publish(&broker);
+    m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-2/$state"));
+    TEST_EXPECT_STR(m.payload, STR("ready"));
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+
+    device_create(d, STR("tnn-test-3"), STR_EMPTY);
+    device_add_node(d, STR("Bad id"), STR_EMPTY);
+    device_test_start(d, &broker);
+    TEST_EXPECT(!device_announce(d) && device_test_take_publish(&broker).topic.length == 0);
     platform_close(&d->client.sock);
     platform_close(&broker.end);
 }

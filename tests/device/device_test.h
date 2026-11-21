@@ -9,7 +9,7 @@ struct DeviceTestBroker
     PlatformHandle end;
     MqttFramer framer;
     u8 bytes[KB(4)];
-}
+};
 
 void device_test_start(Device *d, DeviceTestBroker *broker);
 b32 device_test_take(DeviceTestBroker *broker, MqttFixedHeader *header, str *body);
