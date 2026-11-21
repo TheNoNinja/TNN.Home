@@ -1,177 +1,62 @@
 #include "base/base.h"
-#include "homie/homie.h"
-#include "json/json.h"
+#include "device/device.h"
 #include "loop/loop.h"
-#include "mqtt/mqtt.h"
+#include "platform/platform.h"
 
 #include <stdio.h>
 
-#define VIRTUAL_LIGHT_BROKER_IP           "127.0.0.1"
-#define VIRTUAL_LIGHT_BROKER_PORT         1883
-#define VIRTUAL_LIGHT_ID                  "tnn-sim-1"
-#define VIRTUAL_LIGHT_TOPIC(rest)         HOMIE_TOPIC_LITERAL("homie", VIRTUAL_LIGHT_ID, rest)
-#define VIRTUAL_LIGHT_LIGHT_SET_TOPIC     VIRTUAL_LIGHT_TOPIC("light/on/set")
-#define VIRTUAL_LIGHT_KEEP_ALIVE          10
-#define VIRTUAL_LIGHT_TX_MAX              512
-#define VIRTUAL_LIGHT_DESCRIPTION_MAX     384
-#define VIRTUAL_LIGHT_DESCRIPTION_VERSION 2
-#define VIRTUAL_LIGHT_RX_MAX              KB(8)
-#define VIRTUAL_LIGHT_RX_PACKET_MAX       KB(4)
+#define VIRTUAL_LIGHT_BROKER_IP "127.0.0.1"
+#define VIRTUAL_LIGHT_BROKER_PORT 1883
+#define VIRTUAL_LIGHT_ID "tnn-sim-1"
 
+internal Device virtual_light_device;
 
-internal u8 virtual_light_memory[KB(16)];
-
-internal b32 virtual_light_publish(MqttConnection *c, const str topic, const str payload)
-{
-    printf("publish %.*s = %.*s\n", STR_FMT(topic), STR_FMT(payload));
-    return mqtt_connection_publish(c, topic, payload, 1);
-}
-
-internal b32 virtual_light_light_publish(MqttConnection *c, const str value)
-{
-    return virtual_light_publish(c, STR(VIRTUAL_LIGHT_TOPIC("light/on/$target")), value) && virtual_light_publish(c, STR(VIRTUAL_LIGHT_TOPIC("light/on")), value);
-}
-
-internal void virtual_light_write_description(JsonWriter *w)
-{
-    json_write_object_begin(w, STR_EMPTY);
-        json_write_str(w, STR("homie"), STR("5.0"));
-        json_write_i64(w, STR("version"), VIRTUAL_LIGHT_DESCRIPTION_VERSION);
-        json_write_str(w, STR("name"), STR("TNN virtual light"));
-
-        json_write_object_begin(w, STR("nodes"));
-
-            json_write_object_begin(w, STR("light"));
-                json_write_str(w, STR("name"), STR("Light"));
-                json_write_object_begin(w, STR("properties"));
-
-                    json_write_object_begin(w, STR("on"));
-                        json_write_str(w, STR("name"), STR("On"));
-                        json_write_str(w, STR("datatype"), STR("boolean"));
-                        json_write_bool(w, STR("settable"), 1);
-                    json_write_object_end(w);
-                    
-                json_write_object_end(w);
-            json_write_object_end(w);
-
-        json_write_object_end(w);
-
-    json_write_object_end(w);
-}
-
-internal b32 virtual_light_publish_description(Arena *arena, MqttConnection *c)
-{
-    const u64 mark = arena->position;
-
-    u8 *buffer = ARENA_PUSH_ARRAY(arena, u8, VIRTUAL_LIGHT_DESCRIPTION_MAX);
-    if (!buffer)
-    {
-        return 0;
-    }
-
-    JsonWriter w = json_writer_create(buffer, VIRTUAL_LIGHT_DESCRIPTION_MAX);
-    virtual_light_write_description(&w);
-    if (w.out.has_overflown)
-    {
-        LOG_ERROR("the $description does not fit in %d bytes", VIRTUAL_LIGHT_DESCRIPTION_MAX);
-    }
-    const b32 ok = !w.out.has_overflown && virtual_light_publish(c, STR(VIRTUAL_LIGHT_TOPIC("$description")), writer_to_str(&w.out));
-    arena_pop_to(arena, mark);
-    return ok;
-    
-}
-
-internal b32 virtual_light_set(MqttConnection *c, const MqttPublish m)
-{
-    if (!str_equal(m.topic, STR(VIRTUAL_LIGHT_LIGHT_SET_TOPIC)))
-    {
-        LOG_WARN("a message on %.*s,  which is not our /set topic, ignored", STR_FMT(m.topic));
-        return 1;
-    }
-    if (!homie_payload_valid(HOMIE_DATATYPE_BOOLEAN, &(HomieFormat){0}, m.payload))
-    {
-        LOG_WARN("%s: '%.*s' is not a boolean (true or false), ignored", VIRTUAL_LIGHT_LIGHT_SET_TOPIC, STR_FMT(m.payload));
-        return 1;
-    }
-    return virtual_light_light_publish(c, m.payload);
-}
-
-internal b32 virtual_light_handle(MqttClient *c, const MqttPacket *p, const u16 set_subscription)
-{
-    switch (p->type)
-    {
-        case MQTT_SUBACK:
-            if (p->packet_id != set_subscription)
-            {
-                LOG_WARN("a SUBACK for packet id %d, not out /set, ignored", p->packet_id);
-                return 1;
-            }
-            return virtual_light_publish(&c->connection, STR(VIRTUAL_LIGHT_TOPIC("$state")), STR("ready"));
-        case MQTT_PINGRESP:
-            printf("PINGRESP\n");
-            return 1;
-        case MQTT_PUBLISH:
-            printf("received %.*s = %.*s\n", STR_FMT(p->publish.topic), STR_FMT(p->publish.payload));
-            return virtual_light_set(&c->connection, p->publish);
-        default:
-            return 0;
-    }
-}
-
-int main(const int argc, const char **argv)
+int main(const int argc, char **argv)
 {
     setvbuf(stdout, 0, _IOLBF, 0);
 
-    Arena arena = arena_create(virtual_light_memory, sizeof(virtual_light_memory));
-
-    u8 *rx_buffer = ARENA_PUSH_ARRAY(&arena, u8, VIRTUAL_LIGHT_RX_MAX);
-    u8 *tx_buffer = ARENA_PUSH_ARRAY(&arena, u8, VIRTUAL_LIGHT_TX_MAX);
-    if (!rx_buffer || !tx_buffer)
-    {
-        return 1;
-    }
-
     u64 port = VIRTUAL_LIGHT_BROKER_PORT;
-    if(argc > 1 && !cstr_to_u64_range(argv[1], 1, 65535, &port))
+    if (argc > 1 && !cstr_to_u64_range(argv[1], 1, 65535, &port))
     {
-        LOG_ERROR("usage: %s [port(default '%d')]", argv[0], VIRTUAL_LIGHT_BROKER_PORT);
+        LOG_ERROR("usage %s [port(default '%d')]", argv[0], VIRTUAL_LIGHT_BROKER_PORT);
         return 1;
     }
 
-    MqttClient client = mqtt_client_create(rx_buffer, VIRTUAL_LIGHT_RX_MAX, VIRTUAL_LIGHT_RX_PACKET_MAX, tx_buffer, VIRTUAL_LIGHT_TX_MAX);
-    if (!mqtt_client_connect(&client, VIRTUAL_LIGHT_BROKER_IP, (u16)port, STR(VIRTUAL_LIGHT_ID), VIRTUAL_LIGHT_KEEP_ALIVE, STR(VIRTUAL_LIGHT_TOPIC("$state")), STR("lost")))
+    Device *device = &virtual_light_device;
+    device_create(device, STR(VIRTUAL_LIGHT_ID), STR("TNN virtual light"));
+    const DeviceNodeRef light = device_add_node(device, STR("light"), STR("Light"));
+    const DevicePropertyRef on = device_add_property(device, light, STR("on"), STR("On"), HOMIE_DATATYPE_BOOLEAN);
+    device_property_is_settable(device, on, 1);
+    device_property_has_target(device, on, 1);
+    device_set_bool(device, on, 0);
+
+    if (!device_connect(device, VIRTUAL_LIGHT_BROKER_IP, VIRTUAL_LIGHT_BROKER_PORT))
     {
         return 1;
     }
 
+    printf("Press Enter or Ctrl+C to disconnect\n");
+    loop_watch(&device->client.loop, platform_stdin());
     b32 ok = 1;
-    ok = ok && virtual_light_publish(&client.connection, STR(VIRTUAL_LIGHT_TOPIC("$state")), STR("init"));
-    ok = ok && virtual_light_publish_description(&arena, &client.connection);
-    ok = ok && virtual_light_light_publish(&client.connection, STR("false"));
-    const u16 set_subscription = ok ? mqtt_connection_subscribe(&client.connection, STR(VIRTUAL_LIGHT_LIGHT_SET_TOPIC)) : 0;
-    ok = ok && set_subscription != 0;
-
-    printf("press Enter or Ctrl+C to disconnect\n");
-    loop_watch(&client.loop, platform_stdin());
-    while (ok && mqtt_client_wait(&client))
+    while (ok && device_wait(device))
     {
-        if (loop_is_readable(&client.loop, platform_stdin()))
+        if (loop_is_readable(&device->client.loop, platform_stdin()))
         {
             break;
         }
-        if (loop_has_timer_fired(&client.loop, client.ping_timer))
+
+        DeviceEvent event = {0};
+        while (ok && device_next(device, &event))
         {
-            printf("PINGREQ\n");
-        }
-        MqttPacket p = {0};
-        while (ok && mqtt_connection_next(&client.connection, &p))
-        {
-            ok = virtual_light_handle(&client, &p, set_subscription);
+            if (event.property_ref == on)
+            {
+                printf("light/on = %s\n", event.boolean ? "true" : "false");
+                ok = device_set_bool(device, on, event.boolean);
+            }
         }
     }
 
-    ok = ok && !client.has_failed&& virtual_light_publish(&client.connection, STR(VIRTUAL_LIGHT_TOPIC("$state")), STR("disconnected"));
-    const int exit_code = mqtt_client_close(&client, ok);
+    const int exit_code = device_close(device, ok);
     if (exit_code == 0)
     {
         printf("disconnected\n");

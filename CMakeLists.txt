@@ -93,7 +93,7 @@ target_link_libraries(tnn_timer_lateness PRIVATE tnn_histogram tnn_platform)
 add_executable(tnn_virtual_light 
     src/apps/virtual_light/virtual_light_main.c
 )
-target_link_libraries(tnn_virtual_light PRIVATE tnn_homie tnn_json tnn_loop tnn_mqtt tnn_platform)
+target_link_libraries(tnn_virtual_light PRIVATE tnn_device tnn_loop tnn_platform)
 
 #########
 # Tests #
