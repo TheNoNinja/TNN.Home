@@ -153,7 +153,7 @@ internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *even
     {
         homie_value_set(&property->target, m.payload);
         property->is_target_pending = 1;
-        if (!device_publish(d, property, HOMIE_TOPIC_TARGET))
+        if (!device_publish(d, property_ref, HOMIE_TOPIC_TARGET))
         {
             d->has_failed = 1;
             return 0;

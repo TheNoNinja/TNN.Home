@@ -127,6 +127,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(device_test_lifecycle,   "device lifecycle") \
 	X(device_test_values,      "device values") \
 	X(device_test_set_invalid, "device set invalid") \
+	X(device_test_set,         "device set") \
 \
     X(loop_test_timeout,       "loop timeout") \
 	X(loop_test_timer_fires,   "loop timer fires") \
