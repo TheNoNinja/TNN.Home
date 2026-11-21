@@ -1,4 +1,5 @@
 #include "device/device_connection.h"
+#include "device/device_values.h"
 
 internal b32 device_state_publish(Device *d, const str state)
 {
@@ -16,6 +17,8 @@ b32 device_announce(Device *d)
     u8 topic[HOMIE_TOPIC_MAX];
     b32 ok = device_state_publish(d, STR("init"));
     ok = ok && mqtt_client_publish(&d->client, device_topic(d, topic, HOMIE_TOPIC_DESCRIPTION, DEVICE_PROPERTY_NIL), description, 1);
+    ok = ok && device_values_publish(d);
+    
     b32 has_settable = 0;
     for (u32 i = 1; i <= d->property_count; i++)
     {
@@ -63,4 +66,10 @@ b32 device_wait(Device *d)
 {
     device_nil_check(d);
     return !d->has_failed && mqtt_client_wait(&d->client);
+}
+
+int device_close(Device *d, const b32 ok)
+{
+    const b32 has_send_disconnected = ok && !d->has_failed && !d->client.has_failed && device_state_publish(d, STR("disconnected"));
+    return mqtt_client_close(&d->client, has_send_disconnected);
 }

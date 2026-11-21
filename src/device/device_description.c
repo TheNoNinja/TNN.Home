@@ -167,7 +167,7 @@ void device_nil_check(Device *d)
     }
 }
 
-internal DeviceProperty *device_property_at(Device *d, const DevicePropertyRef property_ref)
+DeviceProperty *device_property_at(Device *d, const DevicePropertyRef property_ref)
 {
     device_nil_check(d);
     if (property_ref == DEVICE_PROPERTY_NIL || (u32)property_ref > d->property_count)

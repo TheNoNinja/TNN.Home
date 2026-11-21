@@ -70,7 +70,21 @@ void device_test_lifecycle(void)
     Reader r = reader_create(body.data, body.length);
     TEST_EXPECT(read_u16_be(&r) == 1);
     TEST_EXPECT_STR(mqtt_read_str(&r), STR("homie/5/tnn-test-1/+/+/set"));
-    platform_close(&d->client.sock);
+
+    TEST_EXPECT(device_close(d, 1) == 0 && d->client.sock.value == 0);
+    m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$state"));
+    TEST_EXPECT_STR(m.payload, STR("disconnected"));
+    TEST_EXPECT(device_test_take(&broker, &header, &body) && header.type == MQTT_DISCONNECT);
+    platform_close(&broker.end);
+
+    device_test_start(d, &broker);
+    TEST_EXPECT(device_announce(d));
+    d->has_failed = 1;
+    TEST_EXPECT(!device_wait(d) && device_close(d, 1) == 1);
+    device_test_take_publish(&broker);
+    device_test_take_publish(&broker);
+    TEST_EXPECT(!device_test_take(&broker, &header, &body));
     platform_close(&broker.end);
 
     device_create(d, STR("tnn-test-2"), STR_EMPTY);
