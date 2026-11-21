@@ -31,10 +31,12 @@ b32 device_set_str(Device *d, DevicePropertyRef property_ref, str value)
         return 0;
     }
 
-    if (p->has_target)
+    const b32 has_new_target = p->has_target && !p->is_target_pending;
+    if (has_new_target)
     {
         homie_value_set(&p->target, payload);
     }
+    p->is_target_pending = 0;
     
     homie_value_set(&p->value, payload);
     
@@ -43,7 +45,7 @@ b32 device_set_str(Device *d, DevicePropertyRef property_ref, str value)
         return 1;
     }
 
-    return (!p->has_target || device_publish(d, property_ref, HOMIE_TOPIC_TARGET)) && device_publish(d, property_ref, HOMIE_TOPIC_VALUE);
+    return (!has_new_target || device_publish(d, property_ref, HOMIE_TOPIC_TARGET)) && device_publish(d, property_ref, HOMIE_TOPIC_VALUE);
 }
 
 b32 device_set_bool(Device *d, DevicePropertyRef property_ref, b32 value)
@@ -77,6 +79,38 @@ b32 device_values_publish(Device *d)
     return ok;
 }
 
+internal b32 device_event_parse(const DeviceProperty *p, const str payload, DeviceEvent *event)
+{
+    switch (p->datatype)
+    {
+        case HOMIE_DATATYPE_NONE:
+            return 0;
+        case HOMIE_DATATYPE_BOOLEAN:
+            event->boolean = str_equal(payload, STR("true"));
+            return homie_payload_valid(p->datatype, &p->format, payload);
+        case HOMIE_DATATYPE_INTEGER:
+            return homie_integer_parse(&p->format, payload, &event->integer);
+        case HOMIE_DATATYPE_FLOAT:
+            return homie_float_parse(&p->format, payload, &event->number);
+        case HOMIE_DATATYPE_ENUM:
+            event->integer = homie_enum_find(&p->format, payload);
+            event->text = payload;
+            return event->integer >= 0;
+        case HOMIE_DATATYPE_COLOR:
+            return homie_color_parse(&p->format, payload, &event->color);
+        case HOMIE_DATATYPE_DATETIME:
+            return datetime_str_to_ms(payload, &event->integer);
+        case HOMIE_DATATYPE_DURATION:
+            return duration_str_to_s(payload, &event->integer);
+        case HOMIE_DATATYPE_STRING:
+            return homie_string_parse(payload, &event->text);
+        case HOMIE_DATATYPE_JSON:
+            event->text = payload;
+            return homie_payload_valid(p->datatype, &p->format, payload);
+    }
+    return 0;
+}
+
 internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *event)
 {
     *event = (DeviceEvent){0};
@@ -107,13 +141,25 @@ internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *even
         return 0;
     }
 
-    if (!homie_payload_valid(property->datatype, &property->format, m.payload))
+    if (!device_event_parse(property, m.payload, event))
     {
         LOG_WARN("device '%.*s' node '%.*s' property '%.*s' value '%.*s' is no valid %.*s%s%.*s", STR_FMT(t.device), STR_FMT(t.node), STR_FMT(t.property), STR_FMT(m.payload), STR_FMT(homie_datatype_name(property->datatype)), property->format.text_length > 0 ? " of format " : "", STR_FMT(homie_format_str(&property->format)));
         return 0;
     }
     event->property_ref = property_ref;
     event->payload = m.payload;
+
+    if (property->has_target)
+    {
+        homie_value_set(&property->target, m.payload);
+        property->is_target_pending = 1;
+        if (!device_publish(d, property, HOMIE_TOPIC_TARGET))
+        {
+            d->has_failed = 1;
+            return 0;
+        }
+    }
+
     return 1;
 }
 

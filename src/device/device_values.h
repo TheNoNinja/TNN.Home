@@ -8,6 +8,11 @@ struct DeviceEvent
 {
     DevicePropertyRef property_ref;
     str payload;
+    b32 boolean;
+    i64 integer;
+    f64 number;
+    HomieColor color;
+    str text;
 };
 
 b32 device_set_str(Device *d, DevicePropertyRef property_ref, str value);

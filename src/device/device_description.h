@@ -48,6 +48,7 @@ struct DeviceProperty
     u8 unit_length;
     b32 is_settable;
     b32 has_target;
+    b32 is_target_pending;
     HomieValue value;
     HomieValue target;
 };
