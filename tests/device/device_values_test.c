@@ -163,6 +163,7 @@ void device_test_set_invalid(void)
         TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
     }
     TEST_EXPECT(!d->has_failed);
+    TEST_EXPECT(!d->properties[p[0]].is_target_pending);
 
     const u8 suback[] = { 0x90, 0x03, 0x00, 0x07, 0x00 };
     TEST_EXPECT(platform_send(broker.end, (str){ (u8*)suback, sizeof(suback) }) == sizeof(suback));
@@ -250,6 +251,43 @@ void device_test_set(void)
     TEST_EXPECT(device_next(d, &event) && event.integer == 10);
     TEST_EXPECT(device_next(d, &event) && event.integer == 20);
     TEST_EXPECT(!device_next(d, &event));
+    TEST_EXPECT(device_close(d, 1) == 0);
+    platform_close(&broker.end);
+}
+
+void device_test_set_typed(void)
+{
+    Device *d = &device_test_values_device;
+    DeviceTestBroker broker = {0};
+    DeviceEvent event = {0};
+    DevicePropertyRef p[9];
+    device_test_values_ready(d, &broker, p);
+
+    TEST_EXPECT(device_set_f64(d, p[2], 0.75));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.75")));
+    TEST_EXPECT(device_set_f64(d, p[2], 1.0 / 3.0));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.33333333333333")));
+    const HomieColor violet = { HOMIE_COLOR_HSV, { 300, 50, 75 }};
+    TEST_EXPECT(device_set_color(d, p[4], violet));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/color"), STR("hsv,300,50,75")));
+    TEST_EXPECT(device_set_datetime(d, p[5], 1767229261000));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/wake"), STR("2026-01-01T01:01:01Z")));
+    TEST_EXPECT(device_set_duration(d, p[6], 5405));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/timer"), STR("PT1H30M5S")));
+
+    const HomieColor xyz = { HOMIE_COLOR_XYZ, {0.25, 0.5, 0.25 } };
+    f64 huge = 1e308;
+    TEST_EXPECT(!device_set_f64(d, p[2], 1.5));
+    TEST_EXPECT(!device_set_color(d, p[4], xyz));
+    TEST_EXPECT(!device_set_f64(d, p[2], huge * 10.0));
+    TEST_EXPECT(!device_set_duration(d, p[6], -1));
+    TEST_EXPECT(!device_set_datetime(d, p[5], 2534023008000000));
+    TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+    TEST_EXPECT_STR(homie_value_str(&d->properties[p[2]].value), STR("0.33333333333333"));
+
+    TEST_EXPECT(device_test_values_set(d, &broker, STR("homie/5/tnn-test-1/light/timer/set"), STR("PT90M"), &event));
+    TEST_EXPECT(event.integer == 5400 && device_set_duration(d, p[6], event.integer));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/timer"), STR("PT1H30M")));
     TEST_EXPECT(device_close(d, 1) == 0);
     platform_close(&broker.end);
 }

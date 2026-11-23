@@ -8,7 +8,7 @@ internal b32 device_publish(Device *d, const DevicePropertyRef property, const H
     return mqtt_client_publish(&d->client, device_topic(d, topic, kind, property), homie_value_str(kind == HOMIE_TOPIC_TARGET ? &p->target : &p->value), 1);   
 }
 
-b32 device_set_str(Device *d, DevicePropertyRef property_ref, str value)
+b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str value)
 {
    DeviceProperty *p = device_property_at(d, property_ref);
     if (p == &d->properties[DEVICE_PROPERTY_NIL])
@@ -48,12 +48,12 @@ b32 device_set_str(Device *d, DevicePropertyRef property_ref, str value)
     return (!has_new_target || device_publish(d, property_ref, HOMIE_TOPIC_TARGET)) && device_publish(d, property_ref, HOMIE_TOPIC_VALUE);
 }
 
-b32 device_set_bool(Device *d, DevicePropertyRef property_ref, b32 value)
+b32 device_set_bool(Device *d, const DevicePropertyRef property_ref, const b32 value)
 {
     return device_set_str(d, property_ref, value ? STR("true") : STR("false"));
 }
 
-b32 device_set_i64(Device *d, DevicePropertyRef property_ref, i64 value)
+b32 device_set_i64(Device *d, const DevicePropertyRef property_ref, const i64 value)
 {
     u8 digits[24];
     Writer w = writer_create(digits, sizeof(digits));
@@ -61,10 +61,42 @@ b32 device_set_i64(Device *d, DevicePropertyRef property_ref, i64 value)
     return device_set_str(d, property_ref, writer_to_str(&w));
 }
 
+b32 device_set_f64(Device *d, const DevicePropertyRef property_ref, const f64 value)
+{
+    u8 text[HOMIE_VALUE_MAX];
+    Writer w = writer_create(text, sizeof(text));
+    write_f64_str(&w, value);
+    return device_set_str(d, property_ref, writer_to_str(&w));
+}
+
+b32 device_set_color(Device *d, const DevicePropertyRef property_ref, const HomieColor value)
+{
+    u8 text[HOMIE_VALUE_MAX];
+    Writer w = writer_create(text, sizeof(text));
+    homie_color_write(&w, &value);
+    return device_set_str(d, property_ref, writer_to_str(&w));
+}
+
+b32 device_set_datetime(Device *d, const DevicePropertyRef property_ref, const i64 ms)
+{
+    u8 text[HOMIE_VALUE_MAX];
+    Writer w = writer_create(text, sizeof(text));
+    write_datetime_utc_str(&w, ms);
+    return device_set_str(d, property_ref, writer_to_str(&w));
+}
+
+b32 device_set_duration(Device *d, const DevicePropertyRef property_ref, const i64 seconds)
+{
+    u8 text[HOMIE_VALUE_MAX];
+    Writer w = writer_create(text, sizeof(text));
+    write_duration_str(&w, seconds);
+    return device_set_str(d, property_ref, writer_to_str(&w));
+}
+
 b32 device_values_publish(Device *d)
 {
     b32 ok = 1;
-    for (u32 i = 1; i <= d->property_count; i++)
+    for (u32 i = 1; ok && i <= d->property_count; i++)
     {
         const DeviceProperty *p = &d->properties[i];
         if (p->target.is_known)
@@ -137,7 +169,7 @@ internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *even
 
     if (m.payload.length > HOMIE_VALUE_MAX)
     {
-        LOG_WARN("device '%.*s' node '%.*s' property '%.*s' recieved a value of %lu bytes which is larger as the maximum of %u bytes", STR_FMT(t.device), STR_FMT(t.node), STR_FMT(t.property), m.payload.length, HOMIE_VALUE_MAX);
+        LOG_WARN("device '%.*s' node '%.*s' property '%.*s' recieved a value of %u bytes which is larger as the maximum of %u bytes", STR_FMT(t.device), STR_FMT(t.node), STR_FMT(t.property), (unsigned)m.payload.length, HOMIE_VALUE_MAX);
         return 0;
     }
 

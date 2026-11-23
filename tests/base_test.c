@@ -328,3 +328,118 @@ void base_test_duration_parse(void)
         TEST_EXPECT(!duration_str_to_s(not_durations[i], &s));
     }
 }
+
+internal str base_test_f64_str(u8 *buffer, const f64 value, const u32 decimals)
+{
+    Writer w = writer_create(buffer, 32);
+    write_f64_str_rounded(&w, value, decimals);
+    return writer_to_str(&w);
+}
+
+void base_test_write_f64(void)
+{
+    u8 buffer[32];
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 21.5, 6), STR("21.5"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, -42.75, 6), STR("-42.75"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 100.0, 6), STR("100"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 0.05, 6), STR("0.05"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 123456789.125, 6), STR("123456789.125"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 1.0 / 3.0, 6), STR("0.333333"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 2.0 / 3.0, 6), STR("0.666667"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 0.1 + 0.2, 6), STR("0.3"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 3.14159, 2), STR("3.14"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 2.5, 0), STR("3"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 0.9999996, 6), STR("1"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 0.0, 6), STR("0"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, -0.0, 6), STR("0"));
+    TEST_EXPECT_STR(base_test_f64_str(buffer, -0.0000001, 6), STR("0"));
+
+    f64 huge = 1e308;
+    const f64 infinity = huge * 10.0;
+    const f64 nan = infinity - infinity;
+    TEST_EXPECT(base_test_f64_str(buffer, infinity, 6).length == 0);
+    TEST_EXPECT(base_test_f64_str(buffer, -infinity, 6).length == 0);
+    TEST_EXPECT(base_test_f64_str(buffer, nan, 6).length == 0);
+    TEST_EXPECT(base_test_f64_str(buffer, 1.9e19, 6).length == 0);
+    TEST_EXPECT_STR(base_test_f64_str(buffer, 1.8e19, 6), STR("18000000000000000000"));
+
+    Writer w = writer_create(buffer, 3);
+    write_f64_str_rounded(&w, 21.5, 6);
+    TEST_EXPECT(w.has_overflown);
+}
+
+void base_test_duration_write(void)
+{
+    const i64 seconds[] = { 0, 5, 60, 3600, 5405, 3605, 43546, INT64_MAX };
+    const str texts[] = {
+        STR("PT0S"),
+        STR("PT5S"),
+        STR("PT1M"),
+        STR("PT1H"),
+        STR("PT1H30M5S"),
+        STR("PT1H5S"),
+        STR("PT12H5M46S"),
+        STR("PT2562047788015215H30M7S"),
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(seconds); i++)
+    {
+        u8 buffer[32];
+        Writer w = writer_create(buffer, sizeof(buffer));
+        write_duration_str(&w, seconds[i]);
+        TEST_EXPECT_STR(writer_to_str(&w), texts[i]);
+        i64 back = -1;
+        TEST_EXPECT(duration_str_to_s(writer_to_str(&w), &back) && back == seconds[i]);
+    }
+    u8 buffer[32];
+    Writer w = writer_create(buffer, sizeof(buffer));
+    write_duration_str(&w, -1);
+    TEST_EXPECT(w.length == 0 && !w.has_overflown);
+}
+
+void base_test_datetime_write(void)
+{
+    const i64 moments[] = {
+        0,
+        1793889000250,
+        -1,
+        951782400000,
+        1735689599000,
+        -62167219200000,
+        253402300799000,
+    };
+    const str texts[] = {
+        STR("1970-01-01T00:00:00Z"),     
+        STR("2026-11-05T14:30:00.250Z"),
+        STR("1969-12-31T23:59:59.999Z"), 
+        STR("2000-02-29T00:00:00Z"),
+        STR("2024-12-31T23:59:59Z"),
+        STR("0000-01-01T00:00:00Z"),
+        STR("9999-12-31T23:59:59Z")
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(moments); i++)
+    {
+        u8 buffer[32];
+        Writer w = writer_create(buffer, sizeof(buffer));
+        write_datetime_utc_str(&w, moments[i]);
+        TEST_EXPECT_STR(writer_to_str(&w), texts[i]);
+        i64 back = 1;
+        TEST_EXPECT(datetime_str_to_ms(writer_to_str(&w), &back) && back == moments[i]);
+    }
+    i64 year_2024 = 0;
+    TEST_EXPECT(datetime_str_to_ms(STR("2024-01-01T00:00:00Z"), &year_2024));
+    for (i64 day = 0; day < 731; day++)
+    {
+        u8 buffer[32];
+        Writer w = writer_create(buffer, sizeof(buffer));
+        write_datetime_utc_str(&w, year_2024 + day * TIME_MS_PER_D);
+        i64 back = 0;
+        TEST_EXPECT(datetime_str_to_ms(writer_to_str(&w), &back) && back == year_2024 + day * TIME_MS_PER_D);
+    }
+    u8 buffer[32];
+    Writer w = writer_create(buffer, sizeof(buffer));
+    write_datetime_utc_str(&w, -62167219200001);
+    write_datetime_utc_str(&w, 253402300800000);
+    TEST_EXPECT(w.length == 0 && !w.has_overflown);
+}

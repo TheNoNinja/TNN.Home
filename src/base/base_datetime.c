@@ -1,8 +1,10 @@
 #include "base/base_datetime.h"
+#include "base/base_assert.h"
 
 internal const u16 days_before_month_list[13] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365 };
 u16 days_before_month(const u16 month) 
 {
+    ASSERT(month <= 12);
     return days_before_month_list[month];
 }
 

@@ -37,9 +37,12 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(base_test_str_trim,          "base str trim") \
 	X(base_test_writer,            "base writer") \
 	X(base_test_write_numbers,     "base write numbers") \
+	X(base_test_write_f64,         "base write f64") \
 	X(base_test_reader,            "base reader") \
 	X(base_test_datetime_parse,    "base datetime parse") \
 	X(base_test_duration_parse,    "base duration parse") \
+	X(base_test_duration_write,    "base duration write") \
+	X(base_test_datetime_write,    "base datetime write") \
 \
 	X(histogram_test_index,       "histogram index") \
 	X(histogram_test_bounds,      "histogram bounds") \
@@ -71,6 +74,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(homie_test_format_color,        "homie format color") \
 	X(homie_test_enum_find,           "homie enum find") \
 	X(homie_test_color_parse,         "homie color parse") \
+	X(homie_test_color_write,         "homie color write") \
 	X(homie_test_string_parse,        "homie string parse") \
 \
 	X(http_test_request,         "http request") \
@@ -128,6 +132,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(device_test_values,      "device values") \
 	X(device_test_set_invalid, "device set invalid") \
 	X(device_test_set,         "device set") \
+	X(device_test_set_typed,   "device set typed") \
 \
     X(loop_test_timeout,       "loop timeout") \
 	X(loop_test_timer_fires,   "loop timer fires") \

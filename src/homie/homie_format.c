@@ -365,6 +365,25 @@ b32 homie_color_parse(const HomieFormat *f, const str value, HomieColor *out)
     return 1;
 }
 
+void homie_color_write(Writer *w, const HomieColor *color)
+{
+    str name = STR_EMPTY;
+    switch (color->model)
+    {
+        case HOMIE_COLOR_NONE: return;
+        case HOMIE_COLOR_RGB: name = STR("rgb"); break;
+        case HOMIE_COLOR_HSV: name = STR("hsv"); break;
+        case HOMIE_COLOR_XYZ: name = STR("xyz"); break;
+    }
+    write_bytes(w, name);
+    const u32 count = color->model == HOMIE_COLOR_XYZ ? 2 : 3;
+    for (u32 i = 0; i < count; i++)
+    {
+        write_u8(w, ',');
+        write_f64_str(w, color->values[i]);
+    }
+}
+
 b32 homie_string_parse(const str value, str *text)
 {
     if (value.length == 0)

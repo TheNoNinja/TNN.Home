@@ -4,9 +4,13 @@
 #include "base/base_types.h"
 #include "base/base_str.h"
 
-#define TIME_H_PER_D 24
-#define TIME_M_PER_H 60
-#define TIME_S_PER_M 60
+#define TIME_H_PER_D   24
+#define TIME_M_PER_H   60
+#define TIME_S_PER_H   3600
+#define TIME_S_PER_M   60
+#define TIME_MS_PER_D  86400000
+#define TIME_MS_PER_H  3600000
+#define TIME_MS_PER_M  60000
 #define TIME_MS_PER_S  1000
 #define TIME_NS_PER_S  1000000000
 #define TIME_NS_PER_MS 1000000

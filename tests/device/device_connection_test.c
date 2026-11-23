@@ -3,7 +3,7 @@
 
 internal Device device_test_connection_device;
 
-void device_test_publish(const DeviceTestBroker *broker, const str topic, str payload)
+void device_test_publish(const DeviceTestBroker *broker, const str topic, const str payload)
 {
     u8 bytes[256];
     Writer w = writer_create(bytes, sizeof(bytes));

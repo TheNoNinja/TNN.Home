@@ -294,7 +294,7 @@ void homie_test_color_parse(void)
         STR("rgb,255,0,0,"),
         STR("rgb, 255,0,0"),
         STR("rgb,,0,0"),
-        STR("xyz,256,0,0"), // This one is valid but not with the rgb or hsv format. XYZ is tested below
+        STR("xyz,0.25,0.34"), // This one is valid but not with the rgb or hsv format. XYZ is tested below
         STR("cmyk,256,0,0"),
         STR("rgb"),
         STR_EMPTY,
@@ -321,4 +321,43 @@ void homie_test_string_parse(void)
     TEST_EXPECT_STR(text, STR_EMPTY);
     TEST_EXPECT(homie_string_parse(STR("a\0b"), &text) && text.length == 3);
     TEST_EXPECT(!homie_string_parse(STR_EMPTY, &text));
+}
+
+void homie_test_color_write(void)
+{
+    HomieFormat f = {0};
+    TEST_EXPECT(homie_format_parse(HOMIE_DATATYPE_COLOR, STR("rgb,hsv,xyz"), &f));
+    const HomieColor colors[] = {
+        { HOMIE_COLOR_RGB, { 255,  128, 0    } },
+        { HOMIE_COLOR_RGB, { 12.5, 0,   0.25 } },
+        { HOMIE_COLOR_HSV, { 300,  50,  75   } },
+        { HOMIE_COLOR_XYZ, { 0.25, 0.5, 0.25 } },
+    };
+    const str texts[] = {
+        STR("rgb,255,128,0"),
+        STR("rgb,12.5,0,0.25"),
+        STR("hsv,300,50,75"),
+        STR("xyz,0.25,0.5"),
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(colors); i++)
+    {
+        u8 buffer[64];
+        Writer w = writer_create(buffer, sizeof(buffer));
+        homie_color_write(&w, &colors[i]);
+        TEST_EXPECT_STR(writer_to_str(&w), texts[i]);
+        HomieColor back = {0};
+        TEST_EXPECT(homie_color_parse(&f, writer_to_str(&w), &back) && back.model == colors[i].model);
+        TEST_EXPECT(back.values[0] == colors[i].values[0] && back.values[1] == colors[i].values[1] && back.values[2] == colors[i].values[2]);
+    }
+
+    u8 buffer[64];
+    Writer w = writer_create(buffer, sizeof(buffer));
+    const HomieColor third = { HOMIE_COLOR_HSV, { 1.0 / 3.0, 0, 100 } };
+    homie_color_write(&w, &third);
+    TEST_EXPECT_STR(writer_to_str(&w), STR("hsv,0.33333333333333,0,100"));
+    w = writer_create(buffer, sizeof(buffer));
+    const HomieColor none = {0};
+    homie_color_write(&w, &none);
+    TEST_EXPECT(w.length == 0);
 }

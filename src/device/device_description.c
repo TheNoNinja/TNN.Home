@@ -78,7 +78,7 @@ DeviceNodeRef device_add_node(Device *d, const str id, const str name)
     }
     else if (name.length > DEVICE_NAME_MAX)
     {
-        LOG_ERROR("device '%.*s' node name '%.*s' can have %d bytes at most. Now it has %ld", STR_FMT(homie_id_str(&d->id)), STR_FMT(name), DEVICE_NAME_MAX, name.length);
+        LOG_ERROR("device '%.*s' node name '%.*s' can have %d bytes at most. Now it has %u", STR_FMT(homie_id_str(&d->id)), STR_FMT(name), DEVICE_NAME_MAX, (unsigned)name.length);
         goto error_handling;
     }
 
@@ -118,7 +118,7 @@ DevicePropertyRef device_add_property(Device *d, const DeviceNodeRef node_ref, c
     }
     else if (name.length > DEVICE_NAME_MAX)
     {
-        LOG_ERROR("device '%.*s' property name '%.*s' can have %d bytes at most. Now it has %lu", STR_FMT(homie_id_str(&d->id)), STR_FMT(name), DEVICE_NAME_MAX, name.length);
+        LOG_ERROR("device '%.*s' property name '%.*s' can have %d bytes at most. Now it has %u", STR_FMT(homie_id_str(&d->id)), STR_FMT(name), DEVICE_NAME_MAX, (unsigned)name.length);
         goto error_handling;
     }
     else if (datatype == HOMIE_DATATYPE_NONE)
@@ -180,12 +180,12 @@ DeviceProperty *device_property_at(Device *d, const DevicePropertyRef property_r
     return &d->properties[property_ref];
 }
 
-void device_property_is_settable(Device *d, const DevicePropertyRef property_ref, b32 is_settable)
+void device_property_is_settable(Device *d, const DevicePropertyRef property_ref, const b32 is_settable)
 {
     device_property_at(d, property_ref)->is_settable = is_settable;
 }
 
-void device_property_has_target(Device *d, const DevicePropertyRef property_ref, b32 has_target)
+void device_property_has_target(Device *d, const DevicePropertyRef property_ref, const b32 has_target)
 {
     device_property_at(d, property_ref)->has_target = has_target;
 }

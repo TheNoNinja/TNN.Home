@@ -30,7 +30,7 @@ int main(const int argc, char **argv)
     device_property_has_target(device, on, 1);
     device_set_bool(device, on, 0);
 
-    if (!device_connect(device, VIRTUAL_LIGHT_BROKER_IP, VIRTUAL_LIGHT_BROKER_PORT))
+    if (!device_connect(device, VIRTUAL_LIGHT_BROKER_IP, port))
     {
         return 1;
     }
