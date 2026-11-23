@@ -5,7 +5,7 @@ internal b32 device_publish(Device *d, const DevicePropertyRef property, const H
 {
     const DeviceProperty *p = &d->properties[property];
     u8 topic[HOMIE_TOPIC_MAX];
-    return mqtt_client_publish(&d->client, device_topic(d, topic, kind, property), homie_value_str(kind == HOMIE_TOPIC_TARGET ? &p->target : &p->value), 1);   
+    return mqtt_client_publish(&d->client, device_topic(d, topic, kind, property), homie_value_str(kind == HOMIE_TOPIC_TARGET ? &p->target : &p->value), kind == HOMIE_TOPIC_TARGET || p->is_retained);   
 }
 
 b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str value)
@@ -31,6 +31,13 @@ b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str va
         return 0;
     }
 
+    const b32 is_connected = d->client.connection.state == MQTT_CONNECTION_CONNECTED;
+    if (!p->is_retained && !is_connected)
+    {
+        LOG_WARN("device '%.*s'mqtt client is not connected. A property '%.*s' that is not retained will not the set the value of '%.*s'", STR_FMT(homie_id_str(&d->id)), STR_FMT(homie_id_str(&p->id)), STR_FMT(value));
+        return 0;
+    }
+
     const b32 has_new_target = p->has_target && !p->is_target_pending;
     if (has_new_target)
     {
@@ -40,7 +47,7 @@ b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str va
     
     homie_value_set(&p->value, payload);
     
-    if (d->client.connection.state != MQTT_CONNECTION_CONNECTED)
+    if (!is_connected)
     {
         return 1;
     }
@@ -103,7 +110,7 @@ b32 device_values_publish(Device *d)
         {
             ok = device_publish(d, (DevicePropertyRef)i, HOMIE_TOPIC_TARGET);
         }
-        if (ok && p->value.is_known)
+        if (ok && p->value.is_known && p->is_retained)
         {
             ok = device_publish(d, (DevicePropertyRef)i, HOMIE_TOPIC_VALUE);
         }

@@ -132,6 +132,7 @@ DevicePropertyRef device_add_property(Device *d, const DeviceNodeRef node_ref, c
     p->node_ref = node_ref;
     p->id = homie_id_copy(id);
     p->datatype = datatype;
+    p->is_retained = 1;
     device_text_copy(p->name, &p->name_length, DEVICE_NAME_MAX, name);
     return (DevicePropertyRef)d->property_count;
 
@@ -188,6 +189,11 @@ void device_property_is_settable(Device *d, const DevicePropertyRef property_ref
 void device_property_has_target(Device *d, const DevicePropertyRef property_ref, const b32 has_target)
 {
     device_property_at(d, property_ref)->has_target = has_target;
+}
+
+void device_property_is_retained(Device *d, const DevicePropertyRef property_ref, const b32 is_retained)
+{
+    device_property_at(d, property_ref)->is_retained = is_retained;
 }
 
 void device_property_set_format(Device *d, const DevicePropertyRef property_ref, const str format)
@@ -265,6 +271,10 @@ internal void device_description_write(const Device *d, JsonWriter *w, const i64
             if (p->is_settable)
             {
                 json_write_bool(w, STR("settable"), 1);
+            }
+            if (!p->is_retained)
+            {
+                json_write_bool(w, STR("retained"), 0);
             }
             json_write_object_end(w);
         }        

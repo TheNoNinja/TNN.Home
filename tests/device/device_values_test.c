@@ -291,3 +291,49 @@ void device_test_set_typed(void)
     TEST_EXPECT(device_close(d, 1) == 0);
     platform_close(&broker.end);
 }
+
+void device_test_not_retained(void)
+{
+    Device *d = &device_test_values_device;
+    DeviceTestBroker broker = {0};
+    device_create(d, STR("tnn-test-1"), STR_EMPTY);
+    const DeviceNodeRef panel = device_add_node(d, STR("panel"), STR_EMPTY);
+    const DevicePropertyRef button = device_add_property(d, panel, STR("button"), STR_EMPTY, HOMIE_DATATYPE_ENUM);
+    const DevicePropertyRef count = device_add_property(d, panel, STR("count"), STR_EMPTY, HOMIE_DATATYPE_INTEGER);
+    device_property_set_format(d, button, STR("pressed,held"));
+    TEST_EXPECT(d->properties[button].is_retained && d->properties[count].is_retained);
+    device_property_is_retained(d, button, 0);
+
+    TEST_EXPECT(device_set_i64(d, count, 1));
+    TEST_EXPECT(!device_set_str(d, button, STR("pressed")));
+
+    device_test_start(d, &broker);
+    TEST_EXPECT(device_announce(d));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("$state"), STR("init")));
+    const MqttPublish description = device_test_take_publish(&broker);
+    u64 index = 0;
+    TEST_EXPECT(str_find(description.payload, STR("\"button\":{\"datatype\":\"enum\",\"format\":\"pressed,held\",\"retained\":false}"), &index));
+    TEST_EXPECT(str_find(description.payload, STR("\"count\":{\"datatype\":\"integer\"}"), &index));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("panel/count"), STR("1")));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("$state"), STR("ready")));
+
+    TEST_EXPECT(device_set_str(d, button, STR("pressed")));
+    const MqttPublish press = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(press.topic, STR("homie/5/tnn-test-1/panel/button"));
+    TEST_EXPECT_STR(press.payload, STR("pressed"));
+    TEST_EXPECT(!press.is_retained);
+    TEST_EXPECT(!device_set_str(d, button, STR("clicked")));
+    TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+
+    device_test_start(d, &broker);
+    TEST_EXPECT(device_announce(d));
+    device_test_take_publish(&broker);
+    device_test_take_publish(&broker);
+    TEST_EXPECT(device_test_values_sent(&broker, STR("panel/count"), STR("1")));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("$state"), STR("ready")));
+    TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+}

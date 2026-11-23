@@ -47,6 +47,7 @@ struct DeviceProperty
     u8 unit[HOMIE_UNIT_MAX];
     u8 unit_length;
     b32 is_settable;
+    b32 is_retained;
     b32 has_target;
     b32 is_target_pending;
     HomieValue value;
@@ -79,6 +80,7 @@ DevicePropertyRef device_property_find(const Device *d, str node, str property);
 DeviceProperty *device_property_at(Device *d, DevicePropertyRef property_ref);
 void device_property_is_settable(Device *d, DevicePropertyRef property_ref, b32 is_settable);
 void device_property_has_target(Device *d, DevicePropertyRef property_ref, b32 has_target);
+void device_property_is_retained(Device *d, DevicePropertyRef property_ref, b32 is_retained);
 void device_property_set_format(Device *d, DevicePropertyRef property_ref, str format);
 void device_property_set_unit(Device *d, DevicePropertyRef property_ref, str unit);
 str device_description_build(const Device *d, u8 *buffer, u64 capacity);

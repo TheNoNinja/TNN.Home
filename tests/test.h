@@ -126,13 +126,14 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(mqtt_test_connection_queue, "mqtt connection queue") \
 
 #define TEST_LIST_PLATFORM(X) \
-	X(device_test_add,         "device add") \
-	X(device_test_description, "device description") \
-	X(device_test_lifecycle,   "device lifecycle") \
-	X(device_test_values,      "device values") \
-	X(device_test_set_invalid, "device set invalid") \
-	X(device_test_set,         "device set") \
-	X(device_test_set_typed,   "device set typed") \
+	X(device_test_add,          "device add") \
+	X(device_test_description,  "device description") \
+	X(device_test_lifecycle,    "device lifecycle") \
+	X(device_test_values,       "device values") \
+	X(device_test_set_invalid,  "device set invalid") \
+	X(device_test_set,          "device set") \
+	X(device_test_set_typed,    "device set typed") \
+	X(device_test_not_retained, "device not retained") \
 \
     X(loop_test_timeout,       "loop timeout") \
 	X(loop_test_timer_fires,   "loop timer fires") \
