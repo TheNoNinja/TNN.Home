@@ -122,3 +122,63 @@ void device_test_lifecycle(void)
     platform_close(&d->client.sock);
     platform_close(&broker.end);
 }
+
+void device_test_log(void)
+{
+    Device *d = &device_test_connection_device;
+    DeviceTestBroker broker = {0};
+    device_create(d, STR("tnn-test-1"), STR_EMPTY);
+    TEST_EXPECT(!device_log(d, DEVICE_LOG_INFO, STR("hello")));
+    device_test_start(d, &broker);
+
+    const DeviceLogLevel levels[] = {
+        DEVICE_LOG_DEBUG,
+        DEVICE_LOG_INFO,
+        DEVICE_LOG_WARN,
+        DEVICE_LOG_ERROR,
+        DEVICE_LOG_FATAL,
+    };
+    const str topics[] = {
+        STR("homie/5/tnn-test-1/$log/debug"),
+        STR("homie/5/tnn-test-1/$log/info"),
+        STR("homie/5/tnn-test-1/$log/warn"),
+        STR("homie/5/tnn-test-1/$log/error"),
+        STR("homie/5/tnn-test-1/$log/fatal"),
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(levels); i++)
+    {
+        TEST_EXPECT(device_log(d, levels[i], STR("lamp is hot")));
+        const MqttPublish m = device_test_take_publish(&broker);
+        TEST_EXPECT_STR(m.topic, topics[i]);
+        TEST_EXPECT_STR(m.payload, STR("lamp is hot"));
+        TEST_EXPECT(!m.is_retained);
+    }
+    TEST_EXPECT(!device_log(d, DEVICE_LOG_WARN, STR_EMPTY));
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+}
+
+void device_test_alert(void)
+{
+    Device *d = &device_test_connection_device;
+    DeviceTestBroker broker = {0};
+    device_create(d, STR("tnn-test-1"), STR_EMPTY);
+    TEST_EXPECT(!device_alert(d, STR("overheat"), STR("The lamp is too hot")));
+    device_test_start(d, &broker);
+
+    TEST_EXPECT(device_alert(d, STR("overheat"), STR("The lamp is too hot")));
+    MqttPublish m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$alert/overheat"));
+    TEST_EXPECT_STR(m.payload, STR("The lamp is too hot"));
+    TEST_EXPECT(m.is_retained);
+    TEST_EXPECT(device_alert_clear(d, STR("overheat")));
+    m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$alert/overheat"));
+    TEST_EXPECT(m.payload.length == 0 && m.is_retained);
+    TEST_EXPECT(!device_alert(d, STR("Over Heat"), STR("The lamp is too hot")));
+    TEST_EXPECT(!device_alert(d, STR("overheat"), STR_EMPTY));
+    TEST_EXPECT(!device_alert_clear(d, STR("$state")));
+    TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+}

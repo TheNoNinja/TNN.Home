@@ -82,6 +82,55 @@ void device_subscribed(Device *d, const u16 packet_id)
     }
 }
 
+internal b32 device_named_publish(Device *d, const HomieTopicKind kind, const str name, const str payload, const b32 is_retained)
+{
+    if (d->client.connection.state != MQTT_CONNECTION_CONNECTED)
+    {
+        return 0;
+    }
+    u8 topic [HOMIE_TOPIC_MAX];
+    const HomieTopic t = { .kind = kind, .domain = STR(DEVICE_DOMAIN), .device = homie_id_str(&d->id) , .name = name };
+    return mqtt_client_publish(&d->client, homie_topic_build(topic, sizeof(topic), &t), payload, is_retained);
+}
+
+b32 device_log(Device *d, const DeviceLogLevel level, const str message)
+{
+    str name = STR_EMPTY;
+    switch (level)
+    {
+        case DEVICE_LOG_DEBUG: name = STR("debug"); break;
+        case DEVICE_LOG_INFO:  name = STR("info");  break;
+        case DEVICE_LOG_WARN:  name = STR("warn");  break;
+        case DEVICE_LOG_ERROR: name = STR("error"); break;
+        case DEVICE_LOG_FATAL: name = STR("fatal"); break;
+    }
+    if (name.length == 0 || message.length == 0)
+    {
+        return 0;
+    }
+    return device_named_publish(d, HOMIE_TOPIC_LOG, name, message, 0);
+}
+
+b32 device_alert(Device *d, const str id, const str message)
+{
+    if (!homie_id_valid(id) || message.length == 0)
+    {
+        LOG_WARN("device '%.*s' alert '%.*s' is invalid or has no message '%.*s'", STR_FMT(homie_id_str(&d->id)), STR_FMT(id), STR_FMT(message));
+        return 0;
+    }
+    return device_named_publish(d, HOMIE_TOPIC_ALERT, id, message, 1);
+}
+
+b32 device_alert_clear(Device *d, const str id)
+{
+    if (!homie_id_valid(id))
+    {
+        LOG_WARN("device '%.*s' alert '%.*s' is invalid", STR_FMT(homie_id_str(&d->id)), STR_FMT(id));
+        return 0;
+    }
+    return device_named_publish(d, HOMIE_TOPIC_ALERT, id, STR_EMPTY, 1);
+}
+
 int device_close(Device *d, const b32 ok)
 {
     const b32 has_send_disconnected = ok && !d->has_failed && !d->client.has_failed && device_state_publish(d, STR("disconnected"));
