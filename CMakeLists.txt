@@ -95,6 +95,11 @@ add_executable(tnn_virtual_light
 )
 target_link_libraries(tnn_virtual_light PRIVATE tnn_device tnn_loop tnn_platform)
 
+add_executable(tnn_virtual_datatypes
+    src/apps/virtual_datatypes/virtual_datatypes_main.c
+)
+target_link_libraries(tnn_virtual_datatypes PRIVATE tnn_device tnn_loop tnn_platform)
+
 #########
 # Tests #
 #########
