@@ -23,4 +23,6 @@ typedef u32 b32;
 
 #define internal static
 
+b32 float_equals(f64 a, f64 b);
+
 #endif

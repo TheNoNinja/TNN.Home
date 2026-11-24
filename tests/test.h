@@ -123,7 +123,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(mqtt_test_connection_next,        "mqtt connection next") \
 	X(mqtt_test_connection_refused,     "mqtt connection refused") \
 	X(mqtt_test_connection_unsubscribe, "mqtt connection unsubscribe") \
-	X(mqtt_test_connection_queue, "mqtt connection queue") \
+	X(mqtt_test_connection_queue,       "mqtt connection queue") \
 
 #define TEST_LIST_PLATFORM(X) \
 	X(device_test_add,          "device add") \
@@ -134,6 +134,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(device_test_set,          "device set") \
 	X(device_test_set_typed,    "device set typed") \
 	X(device_test_not_retained, "device not retained") \
+	X(device_test_target_ramp,  "device target ramp") \
 \
     X(loop_test_timeout,       "loop timeout") \
 	X(loop_test_timer_fires,   "loop timer fires") \

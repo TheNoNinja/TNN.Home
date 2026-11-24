@@ -337,3 +337,58 @@ void device_test_not_retained(void)
     platform_close(&d->client.sock);
     platform_close(&broker.end);
 }
+
+void device_test_target_ramp(void)
+{
+    Device *d = &device_test_values_device;
+    DeviceTestBroker broker = {0};
+    DeviceEvent event = {0};
+    DevicePropertyRef p[9];
+    device_test_values_ready(d, &broker, p);
+    const DevicePropertyRef level = p[1];
+    const DevicePropertyRef warmth = p[2];
+    device_property_has_target(d, level, 1);
+    device_property_has_target(d, warmth, 1);
+    const str level_set = STR("homie/5/tnn-test-1/light/level/set");
+
+    TEST_EXPECT(device_test_values_set(d, &broker, level_set, STR("100"), &event) && event.integer == 100);
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level/$target"), STR("100")));
+    const str steps[] = { STR("20"), STR("40"), STR("60"), STR("80"), STR("100") };
+    for (u32 i = 0; i < ARRAY_COUNT(steps); i++)
+    {
+        TEST_EXPECT(device_set_i64(d, level, 20 * ((i64)i + 1)));
+        TEST_EXPECT(device_test_values_sent(&broker, STR("light/level"), steps[i]));
+        TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+        TEST_EXPECT(d->properties[level].is_target_pending == (i + 1 < ARRAY_COUNT(steps)));
+    }
+    TEST_EXPECT(device_set_i64(d, level, 0));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level/$target"), STR("0")));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level"), STR("0")));
+
+    TEST_EXPECT(device_test_values_set(d, &broker, level_set, STR("7"), &event) && event.integer == 5);
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level/$target"), STR("7")));
+    TEST_EXPECT(device_set_i64(d, level, 5));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level"), STR("5")));
+    TEST_EXPECT(!d->properties[level].is_target_pending);
+
+    TEST_EXPECT(device_test_values_set(d, &broker, level_set, STR("100"), &event));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level/$target"), STR("100")));
+    TEST_EXPECT(device_set_i64(d, level, 25));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level"), STR("25")));
+    TEST_EXPECT(device_test_values_set(d, &broker, level_set, STR("40"), &event));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level/$target"), STR("40")));
+    TEST_EXPECT(device_set_i64(d, level, 40));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/level"), STR("40")));
+    TEST_EXPECT(!d->properties[level].is_target_pending);
+
+    TEST_EXPECT(device_test_values_set(d, &broker, STR("homie/5/tnn-test-1/light/warmth/set"), STR("0.50"), &event));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth/$target"), STR("0.50")));
+    TEST_EXPECT(device_set_f64(d, warmth, 0.25) && d->properties[warmth].is_target_pending);
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.25")));
+    TEST_EXPECT(device_set_f64(d, warmth, event.number) && !d->properties[warmth].is_target_pending);
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.5")));
+    TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
+
+    TEST_EXPECT(device_close(d, 1) == 0);
+    platform_close(&broker.end);
+}

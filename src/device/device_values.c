@@ -8,6 +8,68 @@ internal b32 device_publish(Device *d, const DevicePropertyRef property, const H
     return mqtt_client_publish(&d->client, device_topic(d, topic, kind, property), homie_value_str(kind == HOMIE_TOPIC_TARGET ? &p->target : &p->value), kind == HOMIE_TOPIC_TARGET || p->is_retained);   
 }
 
+internal b32 device_event_parse(const DeviceProperty *p, const str payload, DeviceEvent *event)
+{
+    switch (p->datatype)
+    {
+        case HOMIE_DATATYPE_NONE:
+            return 0;
+        case HOMIE_DATATYPE_BOOLEAN:
+            event->boolean = str_equal(payload, STR("true"));
+            return homie_payload_valid(p->datatype, &p->format, payload);
+        case HOMIE_DATATYPE_INTEGER:
+            return homie_integer_parse(&p->format, payload, &event->integer);
+        case HOMIE_DATATYPE_FLOAT:
+            return homie_float_parse(&p->format, payload, &event->number);
+        case HOMIE_DATATYPE_ENUM:
+            event->integer = homie_enum_find(&p->format, payload);
+            event->text = payload;
+            return event->integer >= 0;
+        case HOMIE_DATATYPE_COLOR:
+            return homie_color_parse(&p->format, payload, &event->color);
+        case HOMIE_DATATYPE_DATETIME:
+            return datetime_str_to_ms(payload, &event->integer);
+        case HOMIE_DATATYPE_DURATION:
+            return duration_str_to_s(payload, &event->integer);
+        case HOMIE_DATATYPE_STRING:
+            return homie_string_parse(payload, &event->text);
+        case HOMIE_DATATYPE_JSON:
+            event->text = payload;
+            return homie_payload_valid(p->datatype, &p->format, payload);
+    }
+    return 0;
+}
+
+internal b32 device_values_equals(const DeviceProperty *p, const str a, const str b)
+{
+    DeviceEvent x = {0};
+    DeviceEvent y = {0};
+    if (!device_event_parse(p, a, &x) || !device_event_parse(p, b, &y))
+    {
+        return 0;
+    }
+    switch (p->datatype)
+    {
+        case HOMIE_DATATYPE_NONE:
+            return 0;
+        case HOMIE_DATATYPE_BOOLEAN:
+            return x.boolean == y.boolean;
+        case HOMIE_DATATYPE_INTEGER:
+        case HOMIE_DATATYPE_ENUM:
+        case HOMIE_DATATYPE_DATETIME:
+        case HOMIE_DATATYPE_DURATION:
+            return x.integer == y.integer;
+        case HOMIE_DATATYPE_FLOAT:
+            return float_equals(x.number, y.number);
+        case HOMIE_DATATYPE_COLOR:
+            return x.color.model == y.color.model && float_equals(x.color.values[0], y.color.values[0]) && float_equals(x.color.values[1], y.color.values[1]) && float_equals(x.color.values[2], y.color.values[2]);
+        case HOMIE_DATATYPE_STRING:
+        case HOMIE_DATATYPE_JSON:
+            return str_equal(x.text, y.text);
+    }
+    return 0;
+}
+
 b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str value)
 {
    DeviceProperty *p = device_property_at(d, property_ref);
@@ -43,7 +105,10 @@ b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str va
     {
         homie_value_set(&p->target, payload);
     }
-    p->is_target_pending = 0;
+    else if (p->is_target_pending && device_values_equals(p, homie_value_str(&p->target), payload))
+    {
+        p->is_target_pending = 0;
+    }
     
     homie_value_set(&p->value, payload);
     
@@ -116,38 +181,6 @@ b32 device_values_publish(Device *d)
         }
     }
     return ok;
-}
-
-internal b32 device_event_parse(const DeviceProperty *p, const str payload, DeviceEvent *event)
-{
-    switch (p->datatype)
-    {
-        case HOMIE_DATATYPE_NONE:
-            return 0;
-        case HOMIE_DATATYPE_BOOLEAN:
-            event->boolean = str_equal(payload, STR("true"));
-            return homie_payload_valid(p->datatype, &p->format, payload);
-        case HOMIE_DATATYPE_INTEGER:
-            return homie_integer_parse(&p->format, payload, &event->integer);
-        case HOMIE_DATATYPE_FLOAT:
-            return homie_float_parse(&p->format, payload, &event->number);
-        case HOMIE_DATATYPE_ENUM:
-            event->integer = homie_enum_find(&p->format, payload);
-            event->text = payload;
-            return event->integer >= 0;
-        case HOMIE_DATATYPE_COLOR:
-            return homie_color_parse(&p->format, payload, &event->color);
-        case HOMIE_DATATYPE_DATETIME:
-            return datetime_str_to_ms(payload, &event->integer);
-        case HOMIE_DATATYPE_DURATION:
-            return duration_str_to_s(payload, &event->integer);
-        case HOMIE_DATATYPE_STRING:
-            return homie_string_parse(payload, &event->text);
-        case HOMIE_DATATYPE_JSON:
-            event->text = payload;
-            return homie_payload_valid(p->datatype, &p->format, payload);
-    }
-    return 0;
 }
 
 internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *event)

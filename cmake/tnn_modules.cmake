@@ -9,6 +9,7 @@ set(TNN_BASE_SOURCES
     src/base/base_log.c
     src/base/base_reader.c
     src/base/base_str.c
+    src/base/base_types.c
     src/base/base_writer.c
 )
 
