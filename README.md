@@ -13,8 +13,10 @@ TBA
 ### MQTT Brokers
 Setup broker containers once
 ```bash
-docker run -d -t --name tnn-nanomq -p 1883:1883 docker.io/emqx/nanomq:0.25.6-slim
-docker run -d -t --name tnn-mosquitto -p 1884:1883 docker.io/library/eclipse-mosquitto:2.1.2-alpine
+docker run -d -t --name tnn-mosquitto -p 1883:1883 docker.io/library/eclipse-mosquitto:2.1.2-alpine
+docker cp brokers/mosquitto.conf tnn-mosquitto:/mosquitto/config/mosquitto.conf
+docker restart tnn-mosquitto
+docker run -d -t --name tnn-nanomq -p 1884:1883 docker.io/emqx/nanomq:0.25.6-slim
 ```
 It it exists you can start it again with
 ```bash

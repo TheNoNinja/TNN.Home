@@ -443,3 +443,27 @@ void base_test_datetime_write(void)
     write_datetime_utc_str(&w, 253402300800000);
     TEST_EXPECT(w.length == 0 && !w.has_overflown);
 }
+
+void base_test_random(void)
+{
+    Random r = random_create(1);
+    TEST_EXPECT(random_u64(&r) == 0x47E4CE4B896CDD1Dull);
+    TEST_EXPECT(random_u64(&r) == 0xABCFA6A8E079651Dull);
+    TEST_EXPECT(random_u64(&r) == 0xB9D10D8FEB731F57ull);
+
+    Random zero = random_create(0);
+    TEST_EXPECT(zero.state != 0 && random_u64(&zero) != 0);
+
+    u32 counts[10] = {0};
+    for (u32 i = 0; i < 1000; i++)
+    {
+        const u64 n = random_below(&r, 10);
+        TEST_EXPECT(n < 10);
+        counts[n < 10 ? n : 0] += 1;
+    }
+    for (u32 i = 0; i < 10; i++)
+    {
+        TEST_EXPECT(counts[i] > 50);
+    }
+
+}

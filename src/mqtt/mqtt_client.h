@@ -6,6 +6,9 @@
 #include "mqtt/mqtt_connection.h"
 #include "platform/platform.h"
 
+#define MQTT_CLIENT_BACKOFF_MIN_MS 1000
+#define MQTT_CLIENT_BACKOFF_MAX_MS 30000
+
 typedef struct MqttClient MqttClient;
 struct MqttClient 
 {
@@ -23,5 +26,7 @@ b32 mqtt_client_subscribe(MqttClient *c, str topic_filter);
 b32 mqtt_client_unsubscribe(MqttClient *c, str topic_filter);
 b32 mqtt_client_publish(MqttClient *c, str topic, str payload, b32 retain);
 int mqtt_client_close(MqttClient *c, b32 ok);
+
+u64 mqtt_client_backoff_ms(u32 attempt, Random *random);
 
 #endif

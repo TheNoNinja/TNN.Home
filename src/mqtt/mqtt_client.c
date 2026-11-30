@@ -160,3 +160,18 @@ int mqtt_client_close(MqttClient *c, const b32 ok)
     platform_close(&c->sock);
     return exit_code;
 }
+
+u64 mqtt_client_backoff_ms(const u32 attempt, Random *random)
+{
+    u64 delay = MQTT_CLIENT_BACKOFF_MIN_MS;
+    for (u32 i = 0; i < attempt && delay < MQTT_CLIENT_BACKOFF_MAX_MS; i++)
+    {
+        delay *= 2;
+    }
+    if (delay > MQTT_CLIENT_BACKOFF_MAX_MS)
+    {
+        delay = MQTT_CLIENT_BACKOFF_MAX_MS;
+    }
+    const u64 quater = delay / 4;
+    return delay - quater + random_below(random, 2 * quater + 1);
+}

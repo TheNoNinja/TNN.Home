@@ -7,6 +7,7 @@ set(TNN_BASE_SOURCES
     src/base/base_assert.c
     src/base/base_datetime.c
     src/base/base_log.c
+    src/base/base_random.c
     src/base/base_reader.c
     src/base/base_str.c
     src/base/base_types.c
@@ -57,6 +58,7 @@ set(TNN_MQTT_SOURCES
 
 set(TNN_PLATFORM_LINUX_SOURCES
     src/platform/linux/platform_linux_network.c
+    src/platform/linux/platform_linux_random.c
     src/platform/linux/platform_linux_signal.c
     src/platform/linux/platform_linux_ticker.c
     src/platform/linux/platform_linux_time.c

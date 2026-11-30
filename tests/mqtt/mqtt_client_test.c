@@ -94,3 +94,26 @@ void mqtt_test_client_drain(void)
     TEST_EXPECT(mqtt_client_close(&c, 1) == 0);
     platform_close(&ends[1]);
 }
+
+void mqtt_test_client_backoff(void)
+{
+    Random r = random_create(42);
+    const u64 middle[] = { 1000, 2000, 4000, 8000, 16000, 30000, 30000 };
+    for (u32 attempt = 0; attempt < ARRAY_COUNT(middle); attempt++)
+    {
+        for (u32 i = 0; i < 100; i++)
+        {
+            const u64 delay = mqtt_client_backoff_ms(attempt, &r);
+            TEST_EXPECT(delay >= middle[attempt] - middle[attempt] / 4 && delay <= middle[attempt] + middle[attempt] / 4);
+        }
+    }
+
+    TEST_EXPECT(mqtt_client_backoff_ms(1000, &r) <= 30000 + 30000 / 4);
+    const u64 first = mqtt_client_backoff_ms(0, &r);
+    b32 has_other = 0;
+    for (u32 i = 0; i < 20; i++)
+    {
+        has_other = has_other || mqtt_client_backoff_ms(0, &r) != first;
+    }
+    TEST_EXPECT(has_other);
+}
