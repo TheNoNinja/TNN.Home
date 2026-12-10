@@ -17,6 +17,7 @@ b32 device_connect(Device *d, const char *ip, u16 port);
 b32 device_announce(Device *d);
 b32 device_wait(Device *d);
 void device_subscribed(Device *d, u16 packet_id);
+b32 device_is_connected(const Device *d);
 b32 device_log(Device *d, DeviceLogLevel level, str message);
 b32 device_alert(Device *d, str id, str message);
 b32 device_alert_clear(Device *d, str id);

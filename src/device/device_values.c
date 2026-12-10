@@ -240,7 +240,11 @@ b32 device_next(Device *d, DeviceEvent *event)
     MqttPacket packet = {0};
     while (!d->has_failed && mqtt_connection_next(&d->client.connection, &packet))
     {
-        if (packet.type == MQTT_SUBACK)
+        if (packet.type == MQTT_CONNACK)
+        {
+            d->should_announce = 1;
+        }
+        else if (packet.type == MQTT_SUBACK)
         {
             device_subscribed(d, packet.packet_id);
         }

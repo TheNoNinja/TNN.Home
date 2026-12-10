@@ -41,30 +41,29 @@ b32 device_announce(Device *d)
 b32 device_connect(Device *d, const char *ip, const u16 port)
 {
     device_nil_check(d);
-    if (d->has_error)
+    if (d->has_error || device_description_build(d, d->description, DEVICE_DESCRIPTION_MAX).length == 0)
     {
         LOG_ERROR("device '%.*s' not connecting as device configuration has errors", STR_FMT(homie_id_str(&d->id)));
         return 0;
     }
 
     d->client = mqtt_client_create(d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
+    d->client.should_reconnect = 1;
     d->has_failed = 0;
-    u8 topic[HOMIE_TOPIC_MAX];
-    if (!mqtt_client_connect(&d->client, ip, port, homie_id_str(&d->id), DEVICE_KEEP_ALIVE_SECONDS, device_topic(d, topic, HOMIE_TOPIC_STATE, DEVICE_PROPERTY_NIL), STR("lost")))
-    {
-        return 0;
-    }
-    if (!device_announce(d))
-    {
-        mqtt_client_close(&d->client, 0);
-        return 0;
-    }
-    return 1;
+    const str will_topic = device_topic(d, d->will_topic, HOMIE_TOPIC_STATE, DEVICE_PROPERTY_NIL);
+    return mqtt_client_connect(&d->client, ip, port, homie_id_str(&d->id), DEVICE_KEEP_ALIVE_SECONDS, will_topic, STR("lost"));
 }
 
 b32 device_wait(Device *d)
 {
     device_nil_check(d);
+    if (device_is_connected(d) && mqtt_connection_output(&d->client.connection).length == 0)
+    {
+        if (d->should_announce)
+        {
+            d->should_announce = !device_announce(d);
+        }
+    }
     return !d->has_failed && mqtt_client_wait(&d->client);
 }
 
@@ -76,10 +75,12 @@ void device_subscribed(Device *d, const u16 packet_id)
         return;
     }
     d->set_subscription = 0;
-    if (!device_state_publish(d, STR("ready")))
-    {
-        d->has_failed = 1;
-    }
+    d->should_announce = !device_state_publish(d, STR("ready"));
+}
+
+b32 device_is_connected(const Device *d)
+{
+    return d->client.connection.state == MQTT_CONNECTION_CONNECTED;
 }
 
 internal b32 device_named_publish(Device *d, const HomieTopicKind kind, const str name, const str payload, const b32 is_retained)
@@ -133,6 +134,6 @@ b32 device_alert_clear(Device *d, const str id)
 
 int device_close(Device *d, const b32 ok)
 {
-    const b32 has_send_disconnected = ok && !d->has_failed && !d->client.has_failed && device_state_publish(d, STR("disconnected"));
+    const b32 has_send_disconnected = ok && !d->has_failed && !d->client.has_failed && device_is_connected(d) && device_state_publish(d, STR("disconnected"));
     return mqtt_client_close(&d->client, has_send_disconnected);
 }

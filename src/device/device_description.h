@@ -65,7 +65,9 @@ struct Device
     u32 node_count;
     DeviceProperty properties[DEVICE_PROPERTY_MAX + 1];
     u32 property_count;
+    u8 will_topic[HOMIE_TOPIC_MAX];
     u16 set_subscription;
+    b32 should_announce;
     b32 has_error;
     b32 has_failed;
     u8 rx[DEVICE_RX_MAX];
