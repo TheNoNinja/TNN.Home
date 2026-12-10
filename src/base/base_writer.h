@@ -2,7 +2,6 @@
 #define BASE_WRITER_H
 
 #include "base/base_str.h"
-#include "base/base_datetime.h"
 
 typedef struct Writer Writer;
 struct Writer

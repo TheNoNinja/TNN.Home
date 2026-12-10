@@ -266,7 +266,7 @@ void device_test_set_typed(void)
     TEST_EXPECT(device_set_f64(d, p[2], 0.75));
     TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.75")));
     TEST_EXPECT(device_set_f64(d, p[2], 1.0 / 3.0));
-    TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.33333333333333")));
+    TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.333333")));
     const HomieColor violet = { HOMIE_COLOR_HSV, { 300, 50, 75 }};
     TEST_EXPECT(device_set_color(d, p[4], violet));
     TEST_EXPECT(device_test_values_sent(&broker, STR("light/color"), STR("hsv,300,50,75")));
@@ -283,7 +283,7 @@ void device_test_set_typed(void)
     TEST_EXPECT(!device_set_duration(d, p[6], -1));
     TEST_EXPECT(!device_set_datetime(d, p[5], 2534023008000000));
     TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
-    TEST_EXPECT_STR(homie_value_str(&d->properties[p[2]].value), STR("0.33333333333333"));
+    TEST_EXPECT_STR(homie_value_str(&d->properties[p[2]].value), STR("0.333333"));
 
     TEST_EXPECT(device_test_values_set(d, &broker, STR("homie/5/tnn-test-1/light/timer/set"), STR("PT90M"), &event));
     TEST_EXPECT(event.integer == 5400 && device_set_duration(d, p[6], event.integer));

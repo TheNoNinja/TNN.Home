@@ -252,12 +252,12 @@ b32 device_next(Device *d, DeviceEvent *event)
     return 0;
 }
 
-b32 device_process_non_target_property_events(Device *d, const DeviceEvent *event)
+b32 device_event_handle(Device *d, const DeviceEvent *event)
 {
     const DeviceProperty *p = device_property_at(d, event->property_ref);
     if (p == &d->properties[DEVICE_PROPERTY_NIL] && p->datatype == HOMIE_DATATYPE_NONE)
     {
-        return 1; 
+        return 0; 
     }
 
     if (p->is_settable && !p->has_target)
@@ -265,15 +265,15 @@ b32 device_process_non_target_property_events(Device *d, const DeviceEvent *even
         switch(p->datatype)
         {
             case HOMIE_DATATYPE_NONE:     break;
-            case HOMIE_DATATYPE_BOOLEAN:  device_set_bool(d, event->property_ref, event->boolean); break;
-            case HOMIE_DATATYPE_INTEGER:  device_set_i64(d, event->property_ref, event->integer); break;
-            case HOMIE_DATATYPE_FLOAT:    device_set_f64(d, event->property_ref, event->number); break;
+            case HOMIE_DATATYPE_BOOLEAN:  return device_set_bool(d, event->property_ref, event->boolean);
+            case HOMIE_DATATYPE_INTEGER:  return device_set_i64(d, event->property_ref, event->integer);
+            case HOMIE_DATATYPE_FLOAT:    return device_set_f64(d, event->property_ref, event->number);
             case HOMIE_DATATYPE_ENUM:
             case HOMIE_DATATYPE_STRING:
-            case HOMIE_DATATYPE_JSON:     device_set_str(d, event->property_ref, event->text); break;
-            case HOMIE_DATATYPE_COLOR:    device_set_color(d, event->property_ref, event->color); break;
-            case HOMIE_DATATYPE_DATETIME: device_set_datetime(d, event->property_ref, event->integer); break;
-            case HOMIE_DATATYPE_DURATION: device_set_duration(d, event->property_ref, event->integer); break;
+            case HOMIE_DATATYPE_JSON:     return device_set_str(d, event->property_ref, event->text); 
+            case HOMIE_DATATYPE_COLOR:    return device_set_color(d, event->property_ref, event->color); 
+            case HOMIE_DATATYPE_DATETIME: return device_set_datetime(d, event->property_ref, event->integer); 
+            case HOMIE_DATATYPE_DURATION: return device_set_duration(d, event->property_ref, event->integer); 
         }
     }
 

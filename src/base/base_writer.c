@@ -1,5 +1,6 @@
 #include "base/base_writer.h"
 #include "base/base_assert.h"
+#include "base/base_datetime.h"
 
 #include <string.h>
 
@@ -96,7 +97,7 @@ void write_i64_str(Writer *w, const i64 value)
 
 void write_f64_str(Writer *w, const f64 value)
 {
-    write_f64_str_rounded(w, value, 14);
+    write_f64_str_rounded(w, value, 6);
 }
 
 void write_f64_str_rounded(Writer *w, const f64 value, const u32 decimals)

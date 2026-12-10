@@ -9,7 +9,7 @@
 #define VIRTUAL_DATATYPES_BROKER_PORT 1883
 #define VIRTUAL_DATATYPES_ID "tnn-sim-2"
 #define VIRTUAL_DATATYPES_RAMP_MS 25
-#define VIRTUAL_DATATYPES_RAMP_STEP 1
+#define VIRTUAL_DATATYPES_RAMP_STEP 5
 #define VIRTUAL_DATATYPES_LEVEL_FULL 100
 
 internal Device virtual_datatypes_device;
@@ -72,7 +72,7 @@ int main(const int argc, char **argv)
     printf("b+Enter for button press; Enter or Ctrl+C to disconnect\n");
     Loop *loop = &device->client.loop;
     loop_watch(loop, platform_stdin());
-    const u8 ramp = loop_timer_add(loop);
+    const u32 ramp = loop_timer_add(loop);
     i64 level_now = 0;
     i64 level_target = 0;
     b32 has_alert = 0;
@@ -95,7 +95,7 @@ int main(const int argc, char **argv)
         while (ok && device_next(device, &event))
         {
             printf("lamp/%.*s = %.*s\n", STR_FMT(homie_id_str(&device->properties[event.property_ref].id)), STR_FMT(event.payload));
-            device_process_non_target_property_events(device, &event);
+            device_event_handle(device, &event);
 
             if (event.property_ref == level)
             {
@@ -135,6 +135,11 @@ int main(const int argc, char **argv)
                 ok = device_log(device, DEVICE_LOG_INFO, STR("The level reached its target"));
             }
         }
+    }
+
+    if (ok && has_alert)
+    {
+        ok = device_alert_clear(device, STR("full-power"));
     }
 
     const int exit_code = device_close(device, ok);

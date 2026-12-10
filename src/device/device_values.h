@@ -24,6 +24,6 @@ b32 device_set_datetime(Device *d, DevicePropertyRef property_ref, i64 ms);
 b32 device_set_duration(Device *d, DevicePropertyRef property_ref, i64 seconds);
 b32 device_values_publish(Device *d);
 b32 device_next(Device *d, DeviceEvent *event);
-b32 device_process_non_target_property_events(Device *d, const DeviceEvent *event);
+b32 device_event_handle(Device *d, const DeviceEvent *event);
 
 #endif

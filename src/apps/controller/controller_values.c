@@ -101,7 +101,7 @@ ControllerSetResult controller_set(Controller *c, const str words)
     
     if (!mqtt_client_publish(&c->client, topic, value, 0))
     {
-        return CONTROLLER_SET_LOST;
+        return c->client.connection.state == MQTT_CONNECTION_CONNECTED ? CONTROLLER_SET_LOST : CONTROLLER_SET_REFUSED;
     }
     printf("%.*s: %.*s set to %.*s (sent)\n", STR_FMT(device), STR_FMT(property), STR_FMT(value));
     return CONTROLLER_SET_SENT;

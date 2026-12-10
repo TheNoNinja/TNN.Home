@@ -355,7 +355,7 @@ void homie_test_color_write(void)
     Writer w = writer_create(buffer, sizeof(buffer));
     const HomieColor third = { HOMIE_COLOR_HSV, { 1.0 / 3.0, 0, 100 } };
     homie_color_write(&w, &third);
-    TEST_EXPECT_STR(writer_to_str(&w), STR("hsv,0.33333333333333,0,100"));
+    TEST_EXPECT_STR(writer_to_str(&w), STR("hsv,0.333333,0,100"));
     w = writer_create(buffer, sizeof(buffer));
     const HomieColor none = {0};
     homie_color_write(&w, &none);
