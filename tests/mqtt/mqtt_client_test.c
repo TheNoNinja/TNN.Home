@@ -2,6 +2,8 @@
 #include "mqtt/mqtt.h"
 #include "platform/platform.h"
 
+#define MQTT_TEST_CLIENT_PORT 18872
+
 internal u64 mqtt_test_client_sent(const PlatformHandle end, u8 *bytes, const u64 capacity)
 {
     const i64 count = platform_receive(end, (str){bytes, capacity});
@@ -116,4 +118,62 @@ void mqtt_test_client_backoff(void)
         has_other = has_other || mqtt_client_backoff_ms(0, &r) != first;
     }
     TEST_EXPECT(has_other);
+}
+
+internal b32 mqtt_test_client_readable(const PlatformHandle h)
+{
+    PlatformWatch watch = { .handle = h };
+    return platform_wait(&watch, 1, 1000) && watch.is_readable;
+}
+
+void mqtt_test_client_reconnect(void)
+{
+    PlatformHandle listener = {0};
+    TEST_EXPECT(platform_tcp_listen("127.0.0.1", MQTT_TEST_CLIENT_PORT, &listener));
+    u8 in[64];
+    u8 out[64];
+    MqttClient c = mqtt_client_create(in, sizeof(in), sizeof(in), out, sizeof(out));
+    c.should_reconnect = 1;
+    TEST_EXPECT(mqtt_client_connect(&c, "127.0.0.1", MQTT_TEST_CLIENT_PORT, STR("tnn-test"), 10, STR_EMPTY, STR_EMPTY));
+    TEST_EXPECT(c.is_opening && !mqtt_client_publish(&c, STR("a/b"), STR("x"), 0));
+    const u32 tick = loop_timer_add(&c.loop);
+    const u32 guard = loop_timer_add(&c.loop);
+    loop_timer_repeat(&c.loop, guard, 3000);
+    for (u32 session = 0; session < 2; session++)
+    {
+        TEST_EXPECT(mqtt_test_client_readable(listener));
+        PlatformHandle end = {0};
+        TEST_EXPECT(platform_tcp_accept(listener, &end));
+        TEST_EXPECT(mqtt_client_wait(&c) && !c.is_opening);
+        u8 got[64];
+        TEST_EXPECT(mqtt_test_client_readable(end));
+        const u64 length = mqtt_test_client_sent(end, got, sizeof(got));
+        TEST_EXPECT(length > 2 && got[0] == 0x10);
+
+        const u8 connack[] = { 0x20, 0x02, 0x00, 0x00 };
+        TEST_EXPECT(platform_send(end, (str){ (u8 *)connack, sizeof(connack) }) == sizeof(connack));
+        MqttPacket packet = {0};
+        TEST_EXPECT(mqtt_client_wait(&c) && mqtt_connection_next(&c.connection, &packet));
+        TEST_EXPECT(packet.type == MQTT_CONNACK && c.connection.state == MQTT_CONNECTION_CONNECTED);
+        TEST_EXPECT(mqtt_client_publish(&c, STR("a/b"), STR("x"), 0));
+        loop_timer_start(&c.loop, tick, 1);
+        TEST_EXPECT(mqtt_client_wait(&c) && c.reconnect_attempt == 0 && c.loop.timers[c.ping_timer].is_running);
+        
+        platform_close(&end);
+        TEST_EXPECT(mqtt_client_wait(&c));
+        TEST_EXPECT(c.sock.value == 0 && c.reconnect_attempt == 1 && c.connection.state != MQTT_CONNECTION_CONNECTED);
+        TEST_EXPECT(c.loop.timers[c.retry_timer].is_running && !c.loop.timers[c.ping_timer].is_running);
+        TEST_EXPECT(mqtt_connection_output(&c.connection).length == 0);
+
+        loop_timer_start(&c.loop, c.retry_timer, 0);
+        TEST_EXPECT(mqtt_client_wait(&c) && c.is_opening && c.sock.value != 0);
+    }
+
+    platform_close(&listener);
+    for (u32 i = 0; i < 2 && c.reconnect_attempt == 1; i++)
+    {
+        TEST_EXPECT(mqtt_client_wait(&c));
+    }
+    TEST_EXPECT(c.reconnect_attempt == 2 && c.sock.value == 0);
+    TEST_EXPECT(mqtt_client_close(&c, 1) == 1);
 }

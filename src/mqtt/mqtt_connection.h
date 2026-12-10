@@ -27,6 +27,7 @@ struct MqttConnection
 };
 
 MqttConnection mqtt_connection_create(u8 *in_buffer, u64 in_capacity, u64 packet_max, u8 *out_buffer, u64 out_capacity);
+void mqtt_connection_reset(MqttConnection *c);
 b32 mqtt_connection_connect(MqttConnection *c, str client_id, u16 keep_alive_seconds, str will_topic, str will_payload);
 str mqtt_connection_output(const MqttConnection *c);
 void mqtt_connection_sent(MqttConnection *c, u64 count);

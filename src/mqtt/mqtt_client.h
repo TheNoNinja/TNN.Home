@@ -6,6 +6,7 @@
 #include "mqtt/mqtt_connection.h"
 #include "platform/platform.h"
 
+#define MQTT_CLIENT_TRY_MS         10000
 #define MQTT_CLIENT_BACKOFF_MIN_MS 1000
 #define MQTT_CLIENT_BACKOFF_MAX_MS 30000
 
@@ -16,6 +17,17 @@ struct MqttClient
     Loop loop;
     PlatformHandle sock;
     u32 ping_timer;
+    u32 retry_timer;
+    b32 is_opening;
+    b32 should_reconnect;
+    u32 reconnect_attempt;
+    Random random;
+    const char *ip;
+    u16 port;
+    str client_id;
+    u16 keep_alive_seconds;
+    str will_topic;
+    str will_payload;
     b32 has_failed;
 };
 

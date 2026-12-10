@@ -62,6 +62,7 @@ ControllerDevice *controller_device_find(Controller *c, const HomieTopic *t);
 ControllerDevice *controller_device_find_id(Controller *c, str id);
 ControllerDevice *controller_device_add(Controller *c, const HomieTopic *t);
 void controller_devices_list(const Controller *c);
+void controller_devices_clear(Controller *c);
 ControllerSetResult controller_set(Controller *c, str words);
 
 b32 controller_on_publish(Controller *c, MqttPublish m);

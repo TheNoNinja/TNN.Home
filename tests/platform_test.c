@@ -1,5 +1,6 @@
 #include "test.h"
 #include "platform/platform.h"
+#define PLATFORM_TEST_PORT 18871
 
 void platform_test_time(void)
 {
@@ -54,4 +55,31 @@ void platform_test_ticker(void)
     TEST_EXPECT(platform_ticker_take(ticker, &ticks) && ticks >= 1);
     TEST_EXPECT(platform_ticker_take(ticker, &ticks) && ticks == 0);
     platform_close(&ticker);
+}
+
+void platform_test_tcp_connect(void)
+{
+    PlatformHandle listener = {0};
+    TEST_EXPECT(platform_tcp_listen("127.0.0.1", PLATFORM_TEST_PORT, &listener));
+    PlatformHandle h = {0};
+    TEST_EXPECT(platform_tcp_connect("127.0.0.1", PLATFORM_TEST_PORT, &h) && h.value != 0);
+    PlatformWatch watch = { .handle = h, .should_write = 1 };
+    TEST_EXPECT(platform_wait(&watch, 1, 1000) && watch.is_writable);
+    TEST_EXPECT(platform_tcp_connected(h));
+    PlatformWatch waiting = { .handle = listener };
+    TEST_EXPECT(platform_wait(&waiting, 1, 1000) && waiting.is_readable);
+    PlatformHandle peer = {0};
+    TEST_EXPECT(platform_tcp_accept(listener, &peer));
+    platform_close(&peer);
+    platform_close(&h);
+    platform_close(&listener);
+    if (platform_tcp_connect("127.0.0.1", PLATFORM_TEST_PORT, &h))
+    {
+        watch.handle = h;
+        TEST_EXPECT(platform_wait(&watch, 1, 1000) && watch.is_writable);
+        TEST_EXPECT(!platform_tcp_connected(h) && platform_error() != 0);
+        platform_close(&h);
+    }
+    TEST_EXPECT(h.value == 0);
+    TEST_EXPECT(!platform_tcp_connect("no.such.address", PLATFORM_TEST_PORT, &h) && h.value == 0);
 }

@@ -74,14 +74,30 @@ b32 platform_tcp_connect(const char *ip, const u16 port, PlatformHandle *h)
         return platform_linux_failed();
     }
     platform_no_delay(fd);
-    if (connect(fd, (struct sockaddr *)&broker, sizeof(broker)) < 0)
+    platform_unblock(fd);
+    if (connect(fd, (struct sockaddr *)&broker, sizeof(broker)) < 0 && errno != EINPROGRESS)
     {
         platform_linux_failed();
         close(fd);
         return 0;
     }
-    platform_unblock(fd);
     *h = platform_linux_handle(fd);
+    return 1;
+}
+
+b32 platform_tcp_connected(const PlatformHandle h)
+{
+    int error = 0;
+    socklen_t length = sizeof(error);
+    if (getsockopt(platform_linux_fd(h), SOL_SOCKET, SO_ERROR, &error, &length) < 0)
+    {
+        return platform_linux_failed();
+    }
+    if (error != 0)
+    {
+        errno = error;
+        return platform_linux_failed();
+    }
     return 1;
 }
 

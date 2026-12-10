@@ -13,6 +13,11 @@ MqttConnection mqtt_connection_create(u8 *in_buffer, const u64 in_capacity, cons
     return c;
 }
 
+void mqtt_connection_reset(MqttConnection *c)
+{
+    *c = mqtt_connection_create(c->in.data, c->in.capacity, c->in.packet_max, c->out, c->out_capacity);
+}
+
 str mqtt_connection_output(const MqttConnection *c)
 {
     return (str){ .data = c->out, .length = c->out_length };

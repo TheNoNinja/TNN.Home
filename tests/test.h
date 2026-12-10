@@ -147,13 +147,15 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(loop_test_signal,        "loop signal") \
 	X(loop_test_unwatch,       "loop unwatch") \
 \
-	X(mqtt_test_client,         "mqtt client") \
-	X(mqtt_test_client_drain,   "mqtt client drain") \
-	X(mqtt_test_client_backoff, "mqtt client backoff") \
+	X(mqtt_test_client,           "mqtt client") \
+	X(mqtt_test_client_drain,     "mqtt client drain") \
+	X(mqtt_test_client_backoff,   "mqtt client backoff") \
+	X(mqtt_test_client_reconnect, "mqtt client reconnect") \
 \
 	X(platform_test_time,        "platform time") \
 	X(platform_test_time_mono,   "platform time mono") \
 	X(platform_test_socket_pair, "platform socket pair") \
+	X(platform_test_tcp_connect, "platform tcp connect") \
 	X(platform_test_ticker,      "platform ticker") \
 
 #define TEST_LIST(X) TEST_LIST_PURE(X) TEST_LIST_PLATFORM(X)

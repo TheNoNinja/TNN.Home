@@ -23,7 +23,18 @@ internal b32 controller_packets_handle(Controller *c)
     MqttPacket p = {0};
     while(mqtt_connection_next(&c->client.connection, &p))
     {
-        if (p.type == MQTT_PUBLISH && !controller_on_publish(c, p.publish))
+        b32 ok = 1;
+        if (p.type == MQTT_CONNACK)
+        {
+            controller_devices_clear(c);
+            ok = mqtt_client_subscribe(&c->client, STR(HOMIE_DISCOVERY_FILTER));
+        }
+        else if(p.type == MQTT_PUBLISH)
+        {
+            ok = controller_on_publish(c, p.publish);
+        }
+
+        if (!ok && c->client.connection.state == MQTT_CONNECTION_CONNECTED)
         {
             return 0;
         }
@@ -86,13 +97,13 @@ int main(const int argc, char **argv)
 
     Controller *c = &controller;
     c->client = mqtt_client_create(controller_rx_buffer, sizeof(controller_rx_buffer), CONTROLLER_RX_PACKET_MAX, controller_tx_buffer, sizeof(controller_tx_buffer));
+    c->client.should_reconnect = 1;
     if (!mqtt_client_connect(&c->client, CONTROLLER_BROKER_IP, (u16)broker_port, STR(CONTROLLER_CLIENT_ID), CONTROLLER_KEEP_ALIVE, STR_EMPTY, STR_EMPTY))
     {
         return 1;
     }
 
-    b32 ok = mqtt_client_subscribe(&c->client, STR(HOMIE_DISCOVERY_FILTER));
-    ok = ok && controller_http_listen(c, CONTROLLER_HTTP_IP, (u16)http_port);
+    b32 ok = controller_http_listen(c, CONTROLLER_HTTP_IP, (u16)http_port);
     ok = ok && controller_run(c);
 
     return mqtt_client_close(&c->client, ok);

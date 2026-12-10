@@ -44,6 +44,12 @@ ControllerSetResult controller_set(Controller *c, const str words)
         return CONTROLLER_SET_MALFORMED;
     }
 
+    if (c->client.connection.state != MQTT_CONNECTION_CONNECTED)
+    {
+        printf("set: not connected to the broker, nothing sent\n");
+        return CONTROLLER_SET_REFUSED;
+    }
+
     const ControllerDevice *d = controller_device_find_id(c, device);
     if (!d)
     {

@@ -109,3 +109,16 @@ void controller_devices_list(const Controller *c)
     }
     printf("%u device%s\n", count, count == 1 ? "" : "s");
 }
+
+void controller_devices_clear(Controller *c)
+{
+    for (u32 i = 0; i < CONTROLLER_DEVICE_MAX; i++)
+    {
+        ControllerDevice *d = &c->devices[i];
+        if (d->id.length > 0)
+        {
+            controller_events_device_removed(c, d);
+            *d = (ControllerDevice){0};
+        }
+    }
+}
