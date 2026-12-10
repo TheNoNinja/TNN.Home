@@ -1,6 +1,8 @@
 #include "test.h"
 #include "device/device_test.h"
 
+#define DEVICE_TEST_PORT 18873
+
 internal Device device_test_connection_device;
 
 void device_test_publish(const DeviceTestBroker *broker, const str topic, const str payload)
@@ -181,4 +183,65 @@ void device_test_alert(void)
     TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
     platform_close(&d->client.sock);
     platform_close(&broker.end);
+}
+
+internal b32 device_test_accept(Device *d, const PlatformHandle listener, DeviceTestBroker *broker)
+{
+    *broker = (DeviceTestBroker){0};
+    for (u32 i = 0; i < 10 && (broker->end.value == 0 || d->client.is_opening); i++)
+    {
+        TEST_EXPECT(device_wait(d));
+        if (broker->end.value == 0)
+        {
+            platform_tcp_accept(listener, &broker->end);
+        }
+    }
+    broker->framer = mqtt_framer_create(broker->bytes, sizeof(broker->bytes), sizeof(broker->bytes));
+    MqttFixedHeader header = {0};
+    str body = STR_EMPTY;
+    u64 index = 0;
+    return device_test_take(broker, &header, &body) && header.type == MQTT_CONNECT && str_find(body, STR("homie/5/tnn-test-1/$state"), &index) && str_find(body, STR("lost"), &index);
+}
+
+void device_test_reconnect(void)
+{
+    PlatformHandle listener = {0};
+    TEST_EXPECT(platform_tcp_listen("127.0.0.1", DEVICE_TEST_PORT, &listener));
+    Device *d = &device_test_connection_device;
+    device_create(d, STR("tnn-test-1"), STR_EMPTY);
+    const DeviceNodeRef light = device_add_node(d, STR("light"), STR_EMPTY);
+    const DevicePropertyRef on = device_add_property(d, light, STR("on"), STR_EMPTY, HOMIE_DATATYPE_BOOLEAN);
+    TEST_EXPECT(device_set_bool(d, on, 1));
+    TEST_EXPECT(device_connect(d, "127.0.0.1", DEVICE_TEST_PORT) && d->client.is_opening);
+    const u32 guard = loop_timer_add(&d->client.loop);
+    loop_timer_repeat(&d->client.loop, guard, 3000);
+    const u32 tick = loop_timer_add(&d->client.loop);
+    const str values[] = { STR("true"), STR("false") };
+    for (u32 session = 0; session < 2; session++)
+    {
+        DeviceTestBroker broker = {0};
+        TEST_EXPECT(device_test_accept(d, listener, &broker));
+        const u8 connack[] = { 0x20, 0x02, 0x00, 0x00 };
+        TEST_EXPECT(platform_send(broker.end, (str){ (u8 *)connack, sizeof(connack) }) == sizeof(connack));
+        DeviceEvent event = {0};
+        TEST_EXPECT(device_wait(d) && !device_next(d, &event) && d->should_announce);
+        loop_timer_start(&d->client.loop, tick, 1);
+        TEST_EXPECT(device_wait(d) && !d->should_announce);
+        MqttPublish m = device_test_take_publish(&broker);
+        TEST_EXPECT_STR(m.payload, STR("init"));
+        m = device_test_take_publish(&broker);
+        TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$description"));
+        m = device_test_take_publish(&broker);
+        TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/light/on"));
+        TEST_EXPECT_STR(m.payload, values[session]);
+        m = device_test_take_publish(&broker);
+        TEST_EXPECT_STR(m.payload, STR("ready"));
+
+        platform_close(&broker.end);
+        TEST_EXPECT(device_wait(d) && !device_is_connected(d) && d->client.sock.value == 0);
+        TEST_EXPECT(device_set_bool(d, on, 0));
+        loop_timer_start(&d->client.loop, d->client.retry_timer, 0);
+    }
+    platform_close(&listener);
+    TEST_EXPECT(device_close(d, 1) == 1);
 }
