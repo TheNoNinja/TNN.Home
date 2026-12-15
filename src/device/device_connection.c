@@ -40,6 +40,11 @@ internal b32 device_alert_publish(Device *d, const u32 i)
 
 internal b32 device_unsent_publish(Device *d)
 {
+    if (!device_values_publish(d))
+    {
+        return 0;
+    }
+
     for (u32 i = d->alert_count; i > 0; i--)
     {
         if (d->alerts[i - 1].is_unsent && !device_alert_publish(d, i - 1))
@@ -58,6 +63,11 @@ b32 device_announce(Device *d)
         return 0;
     }
 
+    for (u32 i = 1; i<= d->property_count; i++)
+    {
+        d->properties[i].is_unsent = 1;
+    }
+
     for (u32 i = 0; i < d->alert_count; i++)
     {
         d->alerts[i].is_unsent = 1;
@@ -66,7 +76,6 @@ b32 device_announce(Device *d)
     u8 topic[HOMIE_TOPIC_MAX];
     b32 ok = device_state_publish(d, STR("init"));
     ok = ok && mqtt_client_publish(&d->client, device_topic(d, topic, HOMIE_TOPIC_DESCRIPTION, DEVICE_PROPERTY_NIL), description, 1);
-    ok = ok && device_values_publish(d);
     ok = ok && device_unsent_publish(d);
 
     b32 has_settable = 0;
@@ -99,7 +108,6 @@ b32 device_connect(Device *d, const char *ip, const u16 port)
 
     d->client = mqtt_client_create(d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
     d->client.should_reconnect = 1;
-    d->has_failed = 0;
     const str will_topic = device_topic(d, d->will_topic, HOMIE_TOPIC_STATE, DEVICE_PROPERTY_NIL);
     return mqtt_client_connect(&d->client, ip, port, homie_id_str(&d->id), DEVICE_KEEP_ALIVE_SECONDS, will_topic, STR("lost"));
 }
@@ -118,7 +126,7 @@ b32 device_wait(Device *d)
             device_unsent_publish(d);
         }
     }
-    return !d->has_failed && mqtt_client_wait(&d->client);
+    return mqtt_client_wait(&d->client);
 }
 
 void device_subscribed(Device *d, const u16 packet_id)
@@ -221,6 +229,6 @@ b32 device_alert_clear(Device *d, const str id)
 
 int device_close(Device *d, const b32 ok)
 {
-    const b32 has_send_disconnected = ok && !d->has_failed && !d->client.has_failed && device_is_connected(d) && device_state_publish(d, STR("disconnected"));
+    const b32 has_send_disconnected = ok && !d->client.has_failed && device_is_connected(d) && device_state_publish(d, STR("disconnected"));
     return mqtt_client_close(&d->client, has_send_disconnected);
 }

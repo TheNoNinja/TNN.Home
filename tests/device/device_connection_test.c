@@ -100,8 +100,7 @@ void device_test_lifecycle(void)
 
     device_test_start(d, &broker);
     TEST_EXPECT(device_announce(d));
-    d->has_failed = 1;
-    TEST_EXPECT(!device_wait(d) && device_close(d, 1) == 1);
+    TEST_EXPECT(device_close(d, 0) == 1);
     device_test_take_publish(&broker);
     device_test_take_publish(&broker);
     TEST_EXPECT(!device_test_take(&broker, &header, &body));

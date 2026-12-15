@@ -93,13 +93,6 @@ b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str va
         return 0;
     }
 
-    const b32 is_connected = d->client.connection.state == MQTT_CONNECTION_CONNECTED;
-    if (!p->is_retained && !is_connected)
-    {
-        LOG_WARN("device '%.*s'mqtt client is not connected. A property '%.*s' that is not retained will not the set the value of '%.*s'", STR_FMT(homie_id_str(&d->id)), STR_FMT(homie_id_str(&p->id)), STR_FMT(value));
-        return 1;
-    }
-
     const b32 has_new_target = p->has_target && !p->is_target_pending;
     if (has_new_target)
     {
@@ -112,12 +105,23 @@ b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str va
     
     homie_value_set(&p->value, payload);
     
-    if (!is_connected)
+    if (p->is_unsent && p->is_retained)
     {
         return 1;
     }
 
-    return (!has_new_target || device_publish(d, property_ref, HOMIE_TOPIC_TARGET)) && device_publish(d, property_ref, HOMIE_TOPIC_VALUE);
+    if (device_is_connected(d) && (!has_new_target || device_publish(d, property_ref, HOMIE_TOPIC_TARGET)) && device_publish(d, property_ref, HOMIE_TOPIC_VALUE))
+    {
+        return 1;
+    }
+
+    if(!p->is_retained)
+    {
+        LOG_WARN("device '%.*s' property '%.*s' no connection or queue is full", STR_FMT(homie_id_str(&d->id)), STR_FMT(homie_id_str(&p->id)));
+        return 1;
+    }
+    p->is_unsent = 1;
+    return 1;
 }
 
 b32 device_set_bool(Device *d, const DevicePropertyRef property_ref, const b32 value)
@@ -167,20 +171,20 @@ b32 device_set_duration(Device *d, const DevicePropertyRef property_ref, const i
 
 b32 device_values_publish(Device *d)
 {
-    b32 ok = 1;
-    for (u32 i = 1; ok && i <= d->property_count; i++)
+    for (u32 i = 1; i <= d->property_count; i++)
     {
-        const DeviceProperty *p = &d->properties[i];
-        if (p->target.is_known)
+        DeviceProperty *p = &d->properties[i];
+        if (!p->is_unsent)
         {
-            ok = device_publish(d, (DevicePropertyRef)i, HOMIE_TOPIC_TARGET);
+            continue;
         }
-        if (ok && p->value.is_known && p->is_retained)
+        if (!((!p->target.is_known || device_publish(d, (DevicePropertyRef)i, HOMIE_TOPIC_TARGET)) && (!p->value.is_known || !p->is_retained || device_publish(d, (DevicePropertyRef)i, HOMIE_TOPIC_VALUE))))
         {
-            ok = device_publish(d, (DevicePropertyRef)i, HOMIE_TOPIC_VALUE);
+            return 0;
         }
+        p->is_unsent = 0;
     }
-    return ok;
+    return 1;
 }
 
 internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *event)
@@ -225,10 +229,9 @@ internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *even
     {
         homie_value_set(&property->target, m.payload);
         property->is_target_pending = 1;
-        if (!device_publish(d, property_ref, HOMIE_TOPIC_TARGET))
+        if (property->is_unsent || !device_publish(d, property_ref, HOMIE_TOPIC_TARGET))
         {
-            d->has_failed = 1;
-            return 0;
+            property->is_unsent = 1;
         }
     }
 
@@ -238,7 +241,7 @@ internal b32 device_set_handle(Device *d, const MqttPublish m, DeviceEvent *even
 b32 device_next(Device *d, DeviceEvent *event)
 {
     MqttPacket packet = {0};
-    while (!d->has_failed && mqtt_connection_next(&d->client.connection, &packet))
+    while (mqtt_connection_next(&d->client.connection, &packet))
     {
         if (packet.type == MQTT_CONNACK)
         {

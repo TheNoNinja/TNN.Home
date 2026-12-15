@@ -56,6 +56,7 @@ struct DeviceProperty
     b32 is_target_pending;
     HomieValue value;
     HomieValue target;
+    b32 is_unsent;
 };
 
 typedef struct DeviceNode DeviceNode;
@@ -83,7 +84,6 @@ struct Device
     u16 set_subscription;
     b32 should_announce;
     b32 has_error;
-    b32 has_failed;
     u8 rx[DEVICE_RX_MAX];
     u8 tx[DEVICE_TX_MAX];
     u8 description[DEVICE_DESCRIPTION_MAX];

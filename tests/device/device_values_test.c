@@ -162,7 +162,6 @@ void device_test_set_invalid(void)
         TEST_EXPECT(event.property_ref == DEVICE_PROPERTY_NIL);
         TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
     }
-    TEST_EXPECT(!d->has_failed);
     TEST_EXPECT(!d->properties[p[0]].is_target_pending);
 
     const u8 suback[] = { 0x90, 0x03, 0x00, 0x07, 0x00 };
