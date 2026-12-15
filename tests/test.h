@@ -133,6 +133,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(device_test_reconnect,    "device reconnect") \
 	X(device_test_log,          "device log") \
 	X(device_test_alert,        "device alert") \
+	X(device_test_alerts_kept,  "device alerts kept") \
 	X(device_test_values,       "device values") \
 	X(device_test_set_invalid,  "device set invalid") \
 	X(device_test_set,          "device set") \

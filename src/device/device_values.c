@@ -97,7 +97,7 @@ b32 device_set_str(Device *d, const DevicePropertyRef property_ref, const str va
     if (!p->is_retained && !is_connected)
     {
         LOG_WARN("device '%.*s'mqtt client is not connected. A property '%.*s' that is not retained will not the set the value of '%.*s'", STR_FMT(homie_id_str(&d->id)), STR_FMT(homie_id_str(&p->id)), STR_FMT(value));
-        return 0;
+        return 1;
     }
 
     const b32 has_new_target = p->has_target && !p->is_target_pending;

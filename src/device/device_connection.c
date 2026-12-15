@@ -1,10 +1,53 @@
 #include "device/device_connection.h"
 #include "device/device_values.h"
 
+#include <string.h>
+
 internal b32 device_state_publish(Device *d, const str state)
 {
     u8 topic[HOMIE_TOPIC_MAX];
     return mqtt_client_publish(&d->client, device_topic(d, topic, HOMIE_TOPIC_STATE, DEVICE_PROPERTY_NIL), state, 1);
+}
+
+internal b32 device_named_publish(Device *d, const HomieTopicKind kind, const str name, const str payload, const b32 is_retained)
+{
+    if (!device_is_connected(d))
+    {
+        return 0;
+    }
+    u8 topic [HOMIE_TOPIC_MAX];
+    const HomieTopic t = { .kind = kind, .domain = STR(DEVICE_DOMAIN), .device = homie_id_str(&d->id) , .name = name };
+    return mqtt_client_publish(&d->client, homie_topic_build(topic, sizeof(topic), &t), payload, is_retained);
+}
+
+internal b32 device_alert_publish(Device *d, const u32 i)
+{
+    DeviceAlert *alert = &d->alerts[i];
+    const str message = alert->is_raised ? (str){ alert->message, alert->message_length } : STR_EMPTY;
+    alert->is_unsent = !device_named_publish(d, HOMIE_TOPIC_ALERT, homie_id_str(&alert->id), message, 1);
+    if (alert->is_unsent)
+    {
+        return 0;
+    } 
+    if (!alert->is_raised)
+    {
+        d->alert_count -= 1;
+        *alert = d->alerts[d->alert_count];
+        d->alerts[d->alert_count] = (DeviceAlert){0};
+    }
+    return 1;
+}
+
+internal b32 device_unsent_publish(Device *d)
+{
+    for (u32 i = d->alert_count; i > 0; i--)
+    {
+        if (d->alerts[i - 1].is_unsent && !device_alert_publish(d, i - 1))
+        {
+            return 0;
+        }
+    }
+    return 1;
 }
 
 b32 device_announce(Device *d)
@@ -14,10 +57,17 @@ b32 device_announce(Device *d)
     {
         return 0;
     }
+
+    for (u32 i = 0; i < d->alert_count; i++)
+    {
+        d->alerts[i].is_unsent = 1;
+    }
+
     u8 topic[HOMIE_TOPIC_MAX];
     b32 ok = device_state_publish(d, STR("init"));
     ok = ok && mqtt_client_publish(&d->client, device_topic(d, topic, HOMIE_TOPIC_DESCRIPTION, DEVICE_PROPERTY_NIL), description, 1);
     ok = ok && device_values_publish(d);
+    ok = ok && device_unsent_publish(d);
 
     b32 has_settable = 0;
     for (u32 i = 1; i <= d->property_count; i++)
@@ -63,6 +113,10 @@ b32 device_wait(Device *d)
         {
             d->should_announce = !device_announce(d);
         }
+        else
+        {
+            device_unsent_publish(d);
+        }
     }
     return !d->has_failed && mqtt_client_wait(&d->client);
 }
@@ -83,17 +137,6 @@ b32 device_is_connected(const Device *d)
     return d->client.connection.state == MQTT_CONNECTION_CONNECTED;
 }
 
-internal b32 device_named_publish(Device *d, const HomieTopicKind kind, const str name, const str payload, const b32 is_retained)
-{
-    if (d->client.connection.state != MQTT_CONNECTION_CONNECTED)
-    {
-        return 0;
-    }
-    u8 topic [HOMIE_TOPIC_MAX];
-    const HomieTopic t = { .kind = kind, .domain = STR(DEVICE_DOMAIN), .device = homie_id_str(&d->id) , .name = name };
-    return mqtt_client_publish(&d->client, homie_topic_build(topic, sizeof(topic), &t), payload, is_retained);
-}
-
 b32 device_log(Device *d, const DeviceLogLevel level, const str message)
 {
     str name = STR_EMPTY;
@@ -109,17 +152,53 @@ b32 device_log(Device *d, const DeviceLogLevel level, const str message)
     {
         return 0;
     }
-    return device_named_publish(d, HOMIE_TOPIC_LOG, name, message, 0);
+    if (device_named_publish(d, HOMIE_TOPIC_LOG, name, message, 0))
+    {
+        return 1;
+    }
+    if (device_is_connected(d) && mqtt_connection_output(&d->client.connection).length == 0)
+    {
+        return 0;
+    }
+    LOG_WARN("device '%.*s' has no connection or the queue is full", STR_FMT(homie_id_str(&d->id)));
+    return 1;
+}
+
+internal u32 device_alert_find(const Device *d, const str id)
+{
+    u32 i = 0;
+    while (i < d->alert_count && !str_equal(homie_id_str(&d->alerts[i].id), id))
+    {
+        i++;
+    }
+    return i;
+    
 }
 
 b32 device_alert(Device *d, const str id, const str message)
 {
-    if (!homie_id_valid(id) || message.length == 0)
+    if (!homie_id_valid(id) || message.length == 0 || message.length > DEVICE_ALERT_MESSAGE_MAX)
     {
         LOG_WARN("device '%.*s' alert '%.*s' is invalid or has no message '%.*s'", STR_FMT(homie_id_str(&d->id)), STR_FMT(id), STR_FMT(message));
         return 0;
     }
-    return device_named_publish(d, HOMIE_TOPIC_ALERT, id, message, 1);
+    const u32 i = device_alert_find(d, id);
+    if (i == d->alert_count)
+    {
+        if (d->alert_count == DEVICE_ALERT_MAX)
+        {
+            LOG_WARN("device '%.*s' to many alerts fired, skipping '%.*s'", STR_FMT(homie_id_str(&d->id)), STR_FMT(id));
+            return 0;
+        }
+        d->alerts[i].id = homie_id_copy(id);
+        d->alert_count += 1;
+    }
+    DeviceAlert *a = &d->alerts[i];
+    memcpy(a->message, message.data, message.length);
+    a->message_length = (u8)message.length;
+    a->is_raised = 1;
+    device_alert_publish(d, i);
+    return 1;
 }
 
 b32 device_alert_clear(Device *d, const str id)
@@ -129,7 +208,15 @@ b32 device_alert_clear(Device *d, const str id)
         LOG_WARN("device '%.*s' alert '%.*s' is invalid", STR_FMT(homie_id_str(&d->id)), STR_FMT(id));
         return 0;
     }
-    return device_named_publish(d, HOMIE_TOPIC_ALERT, id, STR_EMPTY, 1);
+    const u32 i = device_alert_find(d, id);
+    if (i == d->alert_count)
+    {
+        device_named_publish(d, HOMIE_TOPIC_ALERT, id, STR_EMPTY, 1);
+        return 1;
+    }
+    d->alerts[i].is_raised = 0;
+    device_alert_publish(d, i);
+    return 1;
 }
 
 int device_close(Device *d, const b32 ok)

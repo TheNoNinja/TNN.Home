@@ -305,7 +305,7 @@ void device_test_not_retained(void)
     device_property_is_retained(d, button, 0);
 
     TEST_EXPECT(device_set_i64(d, count, 1));
-    TEST_EXPECT(!device_set_str(d, button, STR("pressed")));
+    TEST_EXPECT(device_set_str(d, button, STR("pressed")));
 
     device_test_start(d, &broker);
     TEST_EXPECT(device_announce(d));

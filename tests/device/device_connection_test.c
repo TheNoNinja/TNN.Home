@@ -1,6 +1,8 @@
 #include "test.h"
 #include "device/device_test.h"
 
+#include <string.h>
+
 #define DEVICE_TEST_PORT 18873
 
 internal Device device_test_connection_device;
@@ -130,7 +132,7 @@ void device_test_log(void)
     Device *d = &device_test_connection_device;
     DeviceTestBroker broker = {0};
     device_create(d, STR("tnn-test-1"), STR_EMPTY);
-    TEST_EXPECT(!device_log(d, DEVICE_LOG_INFO, STR("hello")));
+    TEST_EXPECT(device_log(d, DEVICE_LOG_INFO, STR("hello")));
     device_test_start(d, &broker);
 
     const DeviceLogLevel levels[] = {
@@ -165,7 +167,7 @@ void device_test_alert(void)
     Device *d = &device_test_connection_device;
     DeviceTestBroker broker = {0};
     device_create(d, STR("tnn-test-1"), STR_EMPTY);
-    TEST_EXPECT(!device_alert(d, STR("overheat"), STR("The lamp is too hot")));
+    TEST_EXPECT(device_alert(d, STR("overheat"), STR("The lamp is too hot")));
     device_test_start(d, &broker);
 
     TEST_EXPECT(device_alert(d, STR("overheat"), STR("The lamp is too hot")));
@@ -244,4 +246,65 @@ void device_test_reconnect(void)
     }
     platform_close(&listener);
     TEST_EXPECT(device_close(d, 1) == 1);
+}
+
+void device_test_alerts_kept(void)
+{
+    Device *d = &device_test_connection_device;
+    DeviceTestBroker broker = {0};
+    device_create(d, STR("tnn-test-1"), STR_EMPTY);
+
+    TEST_EXPECT(device_alert(d, STR("hot"), STR("The lamp is too hot")));
+    TEST_EXPECT(device_alert(d, STR("dim"), STR("The lamp is dim")));
+    TEST_EXPECT(device_alert_clear(d, STR("dim")) && device_alert_clear(d, STR("old")));
+    TEST_EXPECT(d->alert_count == 2 && d->alerts[0].is_raised && !d->alerts[1].is_raised);
+
+    TEST_EXPECT(device_alert(d, STR("fan"), STR("The fan is slow")) && device_alert(d, STR("bulb"), STR("Old")));
+    TEST_EXPECT(!device_alert(d, STR("door"), STR("The door is open")) && d->alert_count == DEVICE_ALERT_MAX);
+    u8 message[DEVICE_ALERT_MESSAGE_MAX +1];
+    memset(message, 'x', sizeof(message));
+    TEST_EXPECT(!device_alert(d, STR("hot"), (str){ message, sizeof(message) }));
+    TEST_EXPECT(device_alert(d, STR("bulb"), STR("The bulb is old")));
+
+    device_test_start(d, &broker);
+    TEST_EXPECT(device_announce(d));
+    device_test_take_publish(&broker);
+    device_test_take_publish(&broker);
+    const str topics[] = {
+        STR("homie/5/tnn-test-1/$alert/bulb"),
+        STR("homie/5/tnn-test-1/$alert/fan"),
+        STR("homie/5/tnn-test-1/$alert/dim"),
+        STR("homie/5/tnn-test-1/$alert/hot"),
+    };
+    const str messages[] = {
+        STR("The bulb is old"),
+        STR("The fan is slow"),
+        STR_EMPTY,
+        STR("The lamp is too hot"),
+    };
+    for (u32 i = 0; i < ARRAY_COUNT(topics); i++)
+    {
+        const MqttPublish m = device_test_take_publish(&broker);
+        TEST_EXPECT_STR(m.topic, topics[i]);
+        TEST_EXPECT_STR(m.payload, messages[i]);
+        TEST_EXPECT(m.is_retained);
+    }
+    TEST_EXPECT_STR(device_test_take_publish(&broker).payload, STR("ready"));
+    TEST_EXPECT(d->alert_count == 3);
+
+    TEST_EXPECT(device_alert_clear(d, STR("fan")) && device_alert_clear(d, STR("bulb")) && d->alert_count == 1);
+    TEST_EXPECT(device_test_take_publish(&broker).payload.length == 0);
+    TEST_EXPECT(device_test_take_publish(&broker).payload.length == 0);
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
+
+    device_test_start(d, &broker);
+    TEST_EXPECT(device_announce(d));
+    device_test_take_publish(&broker);
+    device_test_take_publish(&broker);
+    const MqttPublish m = device_test_take_publish(&broker);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-1/$alert/hot"));
+    TEST_EXPECT_STR(m.payload, STR("The lamp is too hot"));
+    platform_close(&d->client.sock);
+    platform_close(&broker.end);
 }

@@ -13,6 +13,8 @@
 #define DEVICE_TX_MAX KB(4)
 #define DEVICE_DESCRIPTION_MAX KB(2)
 #define DEVICE_KEEP_ALIVE_SECONDS 10
+#define DEVICE_ALERT_MAX 4
+#define DEVICE_ALERT_MESSAGE_MAX 128
 #define DEVICE_DOMAIN "homie"
 
 enum DeviceNodeRef
@@ -27,12 +29,14 @@ enum DevicePropertyRef
 };
 typedef enum DevicePropertyRef DevicePropertyRef;
 
-typedef struct DeviceNode DeviceNode;
-struct DeviceNode
+typedef struct DeviceAlert DeviceAlert;
+struct DeviceAlert
 {
     HomieId id;
-    u8 name[DEVICE_NAME_MAX];
-    u8 name_length;
+    u8 message[DEVICE_ALERT_MESSAGE_MAX];
+    u8 message_length;
+    b32 is_raised;
+    b32 is_unsent;
 };
 
 typedef struct DeviceProperty DeviceProperty;
@@ -54,6 +58,14 @@ struct DeviceProperty
     HomieValue target;
 };
 
+typedef struct DeviceNode DeviceNode;
+struct DeviceNode
+{
+    HomieId id;
+    u8 name[DEVICE_NAME_MAX];
+    u8 name_length;
+};
+
 typedef struct Device Device;
 struct Device
 {
@@ -65,6 +77,8 @@ struct Device
     u32 node_count;
     DeviceProperty properties[DEVICE_PROPERTY_MAX + 1];
     u32 property_count;
+    DeviceAlert alerts[DEVICE_ALERT_MAX];
+    u32 alert_count;
     u8 will_topic[HOMIE_TOPIC_MAX];
     u16 set_subscription;
     b32 should_announce;
