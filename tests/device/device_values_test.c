@@ -1,6 +1,8 @@
 #include "test.h"
 #include "device/device_test.h"
 
+#include <string.h>
+
 internal Device device_test_values_device;
 
 internal b32 device_test_values_sent(DeviceTestBroker *broker, const str topic, const str payload)
@@ -388,6 +390,66 @@ void device_test_target_ramp(void)
     TEST_EXPECT(device_test_values_sent(&broker, STR("light/warmth"), STR("0.5")));
     TEST_EXPECT(device_test_take_publish(&broker).topic.length == 0);
 
+    TEST_EXPECT(device_close(d, 1) == 0);
+    platform_close(&broker.end);
+}
+
+void device_test_full_queue(void)
+{
+    Device *d = &device_test_values_device;
+    DeviceTestBroker broker = {0};
+    device_create(d, STR("tnn-test-1"), STR_EMPTY);
+    const DeviceNodeRef lamp = device_add_node(d, STR("lamp"), STR_EMPTY);
+    const DevicePropertyRef label = device_add_property(d, lamp, STR("label"), STR_EMPTY, HOMIE_DATATYPE_STRING);
+    device_test_start(d, &broker);
+    TEST_EXPECT(device_announce(d));
+    device_test_take_publish(&broker);
+    device_test_take_publish(&broker);
+    u8 filler[1024] = {0};
+    u64 filled = 0;
+    i64 sent = 0;
+    while((sent = platform_send(d->client.sock, (str){ filler, sizeof(filler) })) > 0)
+    {
+        filled += (u64)sent;
+    }
+    u32 count = 0;
+    while(!d->properties[label].is_unsent && count < 1000)
+    {
+        count += 1;
+        u8 text[24];
+        Writer w = writer_create(text, sizeof(text));
+        write_bytes(&w, STR("value "));
+        write_u64_str(&w, count);
+        TEST_EXPECT(device_set_str(d, label, writer_to_str(&w)));
+    }
+    TEST_EXPECT(d->properties[label].is_unsent && count > 10);
+    TEST_EXPECT(device_set_str(d, label, STR("the newest")) && d->properties[label].is_unsent);
+    TEST_EXPECT(device_log(d, DEVICE_LOG_INFO, STR("dropped")));
+
+    u8 got[1024];
+    while (filled > 0)
+    {
+        const i64 count_read = platform_receive(broker.end, (str){ got, filled < sizeof(got) ? filled : sizeof(got) });
+        TEST_EXPECT(count_read > 0);
+        filled -= count_read > 0 ? (u64)count_read : filled;
+    }
+
+    const u32 tick = loop_timer_add(&d->client.loop);
+    for (u32 i = 0; i < 4 && d->properties[label].is_unsent; i++)
+    {
+        loop_timer_start(&d->client.loop, tick, 1);
+        TEST_EXPECT(device_wait(d));
+        MqttPublish m = {0};
+        while ((m = device_test_take_publish(&broker)).topic.length > 0)
+        {
+            TEST_EXPECT(m.is_retained);
+        }
+    }
+    TEST_EXPECT(!d->properties[label].is_unsent);
+    TEST_EXPECT_STR(homie_value_str(&d->properties[label].value), STR("the newest"));
+    u8 big[DEVICE_TX_MAX];
+    memset(big, 'x', sizeof(big));
+    TEST_EXPECT(!device_log(d, DEVICE_LOG_INFO, (str){ big, sizeof(big) }));
     TEST_EXPECT(device_close(d, 1) == 0);
     platform_close(&broker.end);
 }
