@@ -56,6 +56,14 @@ set(TNN_MQTT_SOURCES
     src/mqtt/mqtt_client.c
 )
 
+set(TNN_PLATFORM_ESP_IDF_SOURCES
+    src/platform/esp_idf/platform_esp_idf_network.c
+    src/platform/esp_idf/platform_esp_idf_random.c
+    src/platform/esp_idf/platform_esp_idf_signal.c
+    src/platform/esp_idf/platform_esp_idf_time.c
+    src/platform/esp_idf/platform_esp_idf_wait.c
+)
+
 set(TNN_PLATFORM_LINUX_SOURCES
     src/platform/linux/platform_linux_network.c
     src/platform/linux/platform_linux_random.c

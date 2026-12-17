@@ -24,6 +24,29 @@ docker start tnn-nanomq
 docker start tnn-mosquitto
 ```
 
+### ESP IDF
+
+#### Ubuntu
+```bash
+echo "deb [trusted=yes] https://dl.espressif.com/dl/eim/apt/ stable main" | sudo tee /etc/apt/sources.list.d/espressif.list
+sudo apt update
+sudo apt install eim-cli
+eim install -i v6.1
+```
+
+#### Arch
+```bash
+sudo pacman -S eim-cli
+sudo pacman -S --needed libgcrypt glib2 pixman sdl2 libslirp
+eim install -i v6.1
+```
+
+Open idf venv with:
+```bash
+source ~/.espressif/tools/activate_idf_v6.1.sh
+export PATH="$IDF_TOOLS_PATH/tools/qemu-xtensa/esp_develop_9.2.2_20260417/qemu/bin:$PATH"
+```
+
 ### Building
 GCC
 ```bash
