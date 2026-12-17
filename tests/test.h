@@ -147,7 +147,6 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(loop_test_timer_repeats, "loop timer repeats") \
 	X(loop_test_pipe,          "loop pipe") \
 	X(loop_test_writable,      "loop writable") \
-	X(loop_test_signal,        "loop signal") \
 	X(loop_test_unwatch,       "loop unwatch") \
 \
 	X(mqtt_test_client,           "mqtt client") \
@@ -159,9 +158,13 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(platform_test_time_mono,   "platform time mono") \
 	X(platform_test_socket_pair, "platform socket pair") \
 	X(platform_test_tcp_connect, "platform tcp connect") \
-	X(platform_test_ticker,      "platform ticker") \
 
-#define TEST_LIST(X) TEST_LIST_PURE(X) TEST_LIST_PLATFORM(X)
+
+#define TEST_LIST_LINUX(X) \
+	X(loop_test_signal,     "loop signal") \
+	X(platform_test_ticker, "platform ticker") \
+
+#define TEST_LIST(X) TEST_LIST_PURE(X) TEST_LIST_PLATFORM(X) TEST_LIST_LINUX(X)
 #define TEST_DECLARE(function, name) void function(void);
 TEST_LIST(TEST_DECLARE)
 

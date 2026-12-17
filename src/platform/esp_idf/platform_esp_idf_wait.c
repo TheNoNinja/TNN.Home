@@ -27,7 +27,7 @@ b32 platform_wait(PlatformWatch *watches, const u32 count, const int timeout_ms)
             fd_end = fd + 1;
         }
         watches[i].is_readable = 0;
-        watches[1].is_writable = 0;
+        watches[i].is_writable = 0;
     }
 
     struct timeval timeout = {

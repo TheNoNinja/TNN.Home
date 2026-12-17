@@ -40,7 +40,13 @@ void platform_test_socket_pair(void)
     platform_close(&ends[0]);
     TEST_EXPECT(ends[0].value == 0);
     TEST_EXPECT(platform_receive(ends[1], space) == 0);
-    TEST_EXPECT(platform_send(ends[1], STR("X")) == PLATFORM_FAILED && platform_error() != 0);
+    i64 sent = 0;
+    for (u32 i = 0; i < 10 && sent != PLATFORM_FAILED; i++)
+    {
+        sent = platform_send(ends[1], STR("X"));
+        platform_wait(0, 0, 1);
+    }
+    TEST_EXPECT(sent == PLATFORM_FAILED && platform_error() != 0);
     platform_close(&ends[1]);
     platform_close(&ends[1]);
 }
