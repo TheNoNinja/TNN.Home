@@ -284,5 +284,5 @@ b32 device_event_handle(Device *d, const DeviceEvent *event)
         }
     }
 
-    return 0;
+    return 1;
 }

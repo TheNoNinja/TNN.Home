@@ -95,7 +95,7 @@ int main(const int argc, char **argv)
         while (ok && device_next(device, &event))
         {
             printf("lamp/%.*s = %.*s\n", STR_FMT(homie_id_str(&device->properties[event.property_ref].id)), STR_FMT(event.payload));
-            device_event_handle(device, &event);
+            ok = device_event_handle(device, &event);
 
             if (event.property_ref == level)
             {
