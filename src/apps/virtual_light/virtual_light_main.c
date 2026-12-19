@@ -1,3 +1,4 @@
+#include "apps/virtual_light/virtual_light.h"
 #include "base/base.h"
 #include "device/device.h"
 #include "loop/loop.h"
@@ -6,10 +7,9 @@
 #include <stdio.h>
 
 #define VIRTUAL_LIGHT_BROKER_IP "127.0.0.1"
-#define VIRTUAL_LIGHT_BROKER_PORT 1883
 #define VIRTUAL_LIGHT_ID "tnn-sim-1"
 
-internal Device virtual_light_device;
+internal VirtualLight virtual_light;
 
 int main(const int argc, char **argv)
 {
@@ -22,13 +22,9 @@ int main(const int argc, char **argv)
         return 1;
     }
 
-    Device *device = &virtual_light_device;
-    device_create(device, STR(VIRTUAL_LIGHT_ID), STR("TNN virtual light"));
-    const DeviceNodeRef light = device_add_node(device, STR("light"), STR("Light"));
-    const DevicePropertyRef on = device_add_property(device, light, STR("on"), STR("On"), HOMIE_DATATYPE_BOOLEAN);
-    device_property_is_settable(device, on, 1);
-    device_property_has_target(device, on, 1);
-    device_set_bool(device, on, 0);
+    VirtualLight *light = &virtual_light;
+    virtual_light_create(light, STR(VIRTUAL_LIGHT_ID), STR("TNN Virtual light"));
+    Device *device = &virtual_light.device;
 
     if (!device_connect(device, VIRTUAL_LIGHT_BROKER_IP, port))
     {
@@ -45,15 +41,7 @@ int main(const int argc, char **argv)
             break;
         }
 
-        DeviceEvent event = {0};
-        while (ok && device_next(device, &event))
-        {
-            if (event.property_ref == on)
-            {
-                printf("light/on = %s\n", event.boolean ? "true" : "false");
-                ok = device_set_bool(device, on, event.boolean);
-            }
-        }
+        ok = virtual_light_update(light);
     }
 
     const int exit_code = device_close(device, ok);

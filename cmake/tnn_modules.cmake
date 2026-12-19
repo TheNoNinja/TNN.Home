@@ -73,6 +73,16 @@ set(TNN_PLATFORM_LINUX_SOURCES
     src/platform/linux/platform_linux_wait.c
 )
 
+
+
+################
+# Applications #
+################
+
+set(TNN_VIRTUAL_LIGHT_SOURCES
+    src/apps/virtual_light/virtual_light.c
+)
+
 #########
 # Tests #
 #########
