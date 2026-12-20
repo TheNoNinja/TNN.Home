@@ -1,0 +1,8 @@
+menu "TNN Virtual light"
+    config VIRTUAL_LIGHT_ID
+        string "homie and mqtt id"
+        default "tnn-qemu-1"
+    config VIRTUAL_LIGHT_NAME
+        string "Homie device name"
+        default "TNN Virtual light QEMU"
+endmenu

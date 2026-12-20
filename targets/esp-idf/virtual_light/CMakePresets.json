@@ -1,0 +1,16 @@
+{
+    "version": 3,
+    "configurePresets": [
+        {
+            "name": "qemu",
+            "displayName": "TNN Virtual light (QEMU)",
+            "generator": "Ninja",
+            "binaryDir": "build/qemu",
+            "cacheVariables": {
+                "SDKCONFIG": "build/qemu/sdkconfig",
+                "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.qemu"
+            }
+        }
+
+    ]
+}

@@ -1,0 +1,1 @@
+idf_component_register(SRCS virtual_light_main_esp.c REQUIRES tnn_core)
