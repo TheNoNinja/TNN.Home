@@ -24,7 +24,7 @@ b32 virtual_light_update(VirtualLight* light)
     {
         if (event.property_ref == light->isOn)
         {
-            printf("light/on = %s\n", event.property_ref ? "true" : "false");
+            printf("light/on = %s\n", event.boolean ? "true" : "false");
             ok = device_set_bool(device, light->isOn, event.boolean);
         }
     }
