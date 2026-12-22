@@ -5,13 +5,12 @@
 #include "device/device.h"
 
 #define VIRTUAL_LIGHT_BROKER_PORT 1883
-#include "device/device_description.h"
 
 typedef struct VirtualLight VirtualLight;
 struct VirtualLight
 {
     Device device;
-    DevicePropertyRef isOn;
+    DevicePropertyRef is_on_ref;
 };
 
 void virtual_light_create(VirtualLight* light, str id, str name);
