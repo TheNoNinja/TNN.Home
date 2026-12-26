@@ -6,11 +6,33 @@
             "displayName": "TNN Virtual light (QEMU)",
             "generator": "Ninja",
             "binaryDir": "build/qemu",
+            "vendor": { "jetbrains.com/clion": { "toolchain": "ESP-IDF" } },
             "cacheVariables": {
                 "SDKCONFIG": "build/qemu/sdkconfig",
                 "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.qemu"
             }
-        }
-
+        },
+        {
+            "name": "devkit",
+            "displayName": "TNN Virtual light (devkit)",
+            "generator": "Ninja",
+            "binaryDir": "build/devkit",
+            "vendor": { "jetbrains.com/clion": { "toolchain": "ESP-IDF" } },
+            "cacheVariables": {
+                "SDKCONFIG": "build/devkit/sdkconfig",
+                "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.devkit"
+            }
+        },
+        {
+            "name": "nano",
+            "displayName": "TNN Virtual light (Nano)",
+            "generator": "Ninja",
+            "binaryDir": "build/nano",
+            "vendor": { "jetbrains.com/clion": { "toolchain": "ESP-IDF" } },
+            "cacheVariables": {
+                "SDKCONFIG": "build/nano/sdkconfig",
+                "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.nano"
+             }
+         }
     ]
 }

@@ -1,0 +1,25 @@
+{
+    "version": 3,
+    "configurePresets": [
+        {
+            "name": "qemu",
+            "displayName": "TNN tests (QEMU)",
+            "generator": "Ninja",
+            "binaryDir": "build/qemu",
+            "cacheVariables": {
+                "SDKCONFIG": "build/qemu/sdkconfig",
+                "SDKCONFIG_DEFAULTS": "sdkconfig.defaults;sdkconfig.qemu"
+            }
+        },
+        {
+            "name": "devkit",
+            "displayName": "TNN tests (devkit)",
+            "generator": "Ninja",
+            "binaryDir": "build/devkit",
+            "cacheVariables": {
+                "SDKCONFIG": "build/devkit/sdkconfig",
+                "SDKCONFIG_DEFAULTS": "sdkconfig.defaults"
+            }
+        }
+    ]
+}

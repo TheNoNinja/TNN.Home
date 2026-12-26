@@ -7,4 +7,5 @@ leak-*
 timeout-*
 sdkconfig
 sdkconfig.old
+network_config.h
 eim_config.toml

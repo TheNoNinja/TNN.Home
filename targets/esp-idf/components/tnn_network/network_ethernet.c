@@ -28,6 +28,8 @@ internal void network_got_address(void *argument, esp_event_base_t base, const i
     xSemaphoreGive(network_has_address);
 }
 
+void network_use_low_power(void) {}
+
 b32 network_start(void)
 {
     network_has_address = xSemaphoreCreateBinary();
