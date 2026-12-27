@@ -13,8 +13,8 @@
 #define LED_WS2812_LATCH_US 300
 
 internal rmt_channel_handle_t led_ws2812_channel;
-internal rmt_channel_handle_t led_ws2812_encoder;
-internal b32 led_ws2812_in_on;
+internal rmt_encoder_handle_t led_ws2812_encoder;
+internal b32 led_ws2812_is_on;
 
 internal b32 led_ws2812_show(const u8 red, const u8 green, const u8 blue)
 {
@@ -27,7 +27,7 @@ internal b32 led_ws2812_show(const u8 red, const u8 green, const u8 blue)
     }
     if (error != ESP_OK)
     {
-        LOG_ERROR("Error setting led on GPOI %d: '%.*s'", CONFIG_LED_PIN, esp_err_to_name(error));
+        LOG_ERROR("Error setting led on GPOI %d: '%s'", CONFIG_LED_PIN, esp_err_to_name(error));
         return 0;
     }
     esp_rom_delay_us(LED_WS2812_LATCH_US);
@@ -45,12 +45,12 @@ b32 led_start(void)
     };
 
     const rmt_bytes_encoder_config_t encoder_config = {
-        .bit0 = { .level0 = 1, .duration0 = 3, .level1 = 0, .duration = 9 },
-        .bit1 = { .level0 = 1, .duration0 = 9, .level1 = 0, .duration = 3 },
+        .bit0 = { .level0 = 1, .duration0 = 3, .level1 = 0, .duration1 = 9 },
+        .bit1 = { .level0 = 1, .duration0 = 9, .level1 = 0, .duration1 = 3 },
         .flags.msb_first = 1,
     };
 
-    esp_err_t error = rmt_new_tx_channel(&channel_config, &led_ws2812_encoder);
+    esp_err_t error = rmt_new_tx_channel(&channel_config, &led_ws2812_channel);
     if (error == ESP_OK)
     {
         error = rmt_new_bytes_encoder(&encoder_config, &led_ws2812_encoder);
@@ -71,11 +71,11 @@ b32 led_start(void)
 
 void led_set(const b32 is_on)
 {
-    if (!is_on == !led_ws2812_in_on)
+    if (!is_on == !led_ws2812_is_on)
     {
         return;
     }
-    led_ws2812_in_on = is_on;
+    led_ws2812_is_on = is_on;
     if (is_on)
     {
         led_ws2812_show(LED_WS2812_ON_RED, LED_WS2812_ON_GREEN, LED_WS2812_ON_BLUE);
