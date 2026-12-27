@@ -1,0 +1,16 @@
+menu "TNN LED"
+    choice LED_KIND
+        prompt "Kind of LED"
+        config LED_KIND_NONE
+            bool "No LED"
+        config LED_KIND_GPIO
+            bool "A gpio led"
+        config LED_KIND_WS2812
+            bool "A WS2812 led"
+    endchoice
+    config LED_PIN
+        int "GPIO number of the LED"
+        depends on !LED_KIND_NONE
+        range 0 48
+        default 48
+endmenu

@@ -453,3 +453,29 @@ void device_test_full_queue(void)
     TEST_EXPECT(device_close(d, 1) == 0);
     platform_close(&broker.end);
 }
+
+void device_test_get_bool(void)
+{
+    Device *d = &device_test_values_device;
+    DeviceTestBroker broker = {0};
+    DeviceEvent event = {0};
+    DevicePropertyRef p[9];
+    device_test_values_ready(d, &broker, p);
+    const DevicePropertyRef on = p[0];
+
+    TEST_EXPECT(!device_get_bool(d, on));
+    TEST_EXPECT(device_set_bool(d, on, 1) && device_get_bool(d, on));
+    TEST_EXPECT(device_set_bool(d, on, 0) && !device_get_bool(d, on));
+    TEST_EXPECT(device_set_bool(d, on, 1) && !device_set_str(d, on, STR("maybe")) && device_get_bool(d, on));
+    TEST_EXPECT(device_test_values_set(d, &broker, STR("homie/5/tnn-test-1/light/on/set"), STR("false"), &event));
+    TEST_EXPECT(device_get_bool(d, on));
+    TEST_EXPECT(device_set_bool(d, on, event.boolean) && !device_get_bool(d, on));
+#ifdef NDEBUG
+    TEST_EXPECT(device_set_str(d, p[7], STR("true")) && !device_get_bool(d, p[7]));
+    TEST_EXPECT(!device_get_bool(d, DEVICE_PROPERTY_NIL));
+    d->has_error = 0;
+#endif
+
+    TEST_EXPECT(device_close(d, 1) == 0);
+    platform_close(&broker.end);
+}

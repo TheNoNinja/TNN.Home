@@ -141,6 +141,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(device_test_not_retained, "device not retained") \
 	X(device_test_target_ramp,  "device target ramp") \
 	X(device_test_full_queue,   "device full queue") \
+	X(device_test_get_bool,     "device get bool") \
 \
     X(loop_test_timeout,       "loop timeout") \
 	X(loop_test_timer_fires,   "loop timer fires") \

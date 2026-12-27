@@ -1,11 +1,17 @@
 #include "sdkconfig.h"
 #include "apps/virtual_light/virtual_light.h"
+#include "led.h"
 #include "network.h"
 
 internal VirtualLight virtual_light;
 
 void app_main(void)
 {
+    if(!led_start())
+    {
+        return;
+    }
+
     if(!network_start())
     {
         return;
@@ -18,6 +24,7 @@ void app_main(void)
     while (ok && device_wait(device))
     {
         ok = virtual_light_update(light);
+        led_set(device_get_bool(device, light->is_on_ref));
     }
     device_close(device, ok);
 }

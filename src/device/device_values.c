@@ -169,6 +169,19 @@ b32 device_set_duration(Device *d, const DevicePropertyRef property_ref, const i
     return device_set_str(d, property_ref, writer_to_str(&w));
 }
 
+b32 device_get_bool(Device *d, const DevicePropertyRef property_ref)
+{
+    const DeviceProperty *p = device_property_at(d, property_ref);
+    const b32 is_nil = p == &d->properties[DEVICE_PROPERTY_NIL];
+    const b32 is_boolean = p->datatype == HOMIE_DATATYPE_BOOLEAN;
+    if (!is_nil && !is_boolean)
+    {
+        LOG_ERROR("device '%.*s' property '%.*s'. device_get_bool needs a boolean property", STR_FMT(homie_id_str(&d->id)), STR_FMT(homie_id_str(&p->id)));
+        ASSERT_DEBUG(is_boolean);
+    }
+    return is_boolean && str_equal(homie_value_str(&p->value), STR("true"));
+}
+
 b32 device_values_publish(Device *d)
 {
     for (u32 i = 1; i <= d->property_count; i++)

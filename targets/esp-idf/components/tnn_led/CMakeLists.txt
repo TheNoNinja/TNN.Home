@@ -1,0 +1,10 @@
+if(CONFIG_LED_KIND_GPIO)
+    set(led led_gpio.c)
+elseif(CONFIG_LED_KIND_WS2812)
+    set(led led_ws2812.c)
+else()
+    set(led led_none.c)
+endif()
+
+idf_component_register(SRCS ${led} INCLUDE_DIRS . REQUIRES tnn_core PRIV_REQUIRES esp_driver_gpio esp_driver_rmt)
+set_source_files_properties(led_gpio.c led_ws2812.c PROPERTIES COMPILE_OPTIONS -std=gnu17)
