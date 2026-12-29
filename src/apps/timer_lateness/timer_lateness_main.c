@@ -1,4 +1,5 @@
 #include "base/base.h"
+#include "bench/bench.h"
 #include "histogram/histogram.h"
 #include "platform/platform.h"
 
@@ -25,6 +26,7 @@ int main(const int argc, char **argv)
         histogram_record(&lateness, slept_ns > asked_ns ? slept_ns - asked_ns : 0);
     }
 
-    histogram_print(&lateness, "timer lateness");
+    bench_print_header("timer lateness", "rounds %llu, delay %d ms", (unsigned long long)rounds, TIMER_LATENESS_DELAY_MS);
+    histogram_print(&lateness, "lateness");
     return 0;
 }

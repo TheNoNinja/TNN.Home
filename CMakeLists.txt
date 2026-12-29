@@ -92,7 +92,7 @@ target_link_libraries(tnn_mqtt_dump PRIVATE tnn_mqtt)
 add_executable(tnn_timer_lateness
     src/apps/timer_lateness/timer_lateness_main.c
 )
-target_link_libraries(tnn_timer_lateness PRIVATE tnn_histogram tnn_platform)
+target_link_libraries(tnn_timer_lateness PRIVATE tnn_bench tnn_histogram tnn_platform)
 
 add_executable(tnn_virtual_light 
     src/apps/virtual_light/virtual_light_main.c
