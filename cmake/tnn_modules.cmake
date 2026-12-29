@@ -14,6 +14,10 @@ set(TNN_BASE_SOURCES
     src/base/base_writer.c
 )
 
+set(TNN_BENCH_SOURCES
+    src/bench/bench.c
+)
+
 set(TNN_DEVICE_SOURCES
     src/device/device_connection.c
     src/device/device_description.c

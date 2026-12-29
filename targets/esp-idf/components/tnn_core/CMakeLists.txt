@@ -3,6 +3,7 @@ include (${TNN_ROOT}/cmake/tnn_modules.cmake)
 
 set(sources
     ${TNN_BASE_SOURCES}
+    ${TNN_BENCH_SOURCES}
     ${TNN_DEVICE_SOURCES}
     ${TNN_HISTOGRAM_SOURCES}
     ${TNN_HOMIE_SOURCES}

@@ -1,4 +1,5 @@
 #include "base/base.h"
+#include "bench/bench.h"
 #include "histogram/histogram.h"
 #include "loop/loop.h"
 #include "mqtt/mqtt.h"
@@ -7,7 +8,6 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 #define ECHO_PROBE_BROKER_IP "127.0.0.1"
 #define ECHO_PROBE_BROKER_PORT 1883
@@ -23,12 +23,6 @@
 #define ECHO_PROBE_RX_MAX KB(64)
 #define ECHO_PROBE_RX_PACKET_MAX KB(64)
 #define ECHO_PROBE_LINE_MAX 256
-
-#ifdef NDEBUG
-#define ECHO_PROBE_BUILD "release"
-#else 
-#define ECHO_PROBE_BUILD "debug"
-#endif
 
 internal u8 echo_probe_rx_buffer[ECHO_PROBE_RX_MAX];
 internal u8 echo_probe_tx_buffer[ECHO_PROBE_TX_MAX];
@@ -187,17 +181,13 @@ internal b32 echo_probe_packets_handle(EchoProbe *p)
 
 internal void echo_probe_print(const EchoProbe *p, const u64 port)
 {
-    char date[32];
-    const time_t now = time(0);
-    strftime(date, sizeof(date), "%Y-%m-%d %H:%M", localtime(&now));
-
-    printf("echo probe: port %llu, count %u, rate %u, %s build, %s\n", (unsigned long long)port, p->count, p->rate, ECHO_PROBE_BUILD, date);
+    bench_print_header("echo probe", "port %llu, count %u, rate %u", (unsigned long long) port, p->count, p->rate);
     if (p->rate > 0)
     {
         histogram_print(&p->latency, "latency");
     }
     histogram_print(&p->round_trip, "round trip");
-    printf("  lost  %10u\n", p->lost);
+    bench_print_count("lost", p->lost);
 
 }
 

@@ -22,6 +22,10 @@ add_library(tnn_base INTERFACE)
 target_sources(tnn_base INTERFACE ${TNN_BASE_SOURCES})
 target_include_directories(tnn_base INTERFACE src)
 
+add_library(tnn_bench INTERFACE)
+target_sources(tnn_bench INTERFACE ${TNN_BENCH_SOURCES})
+target_include_directories(tnn_bench INTERFACE tnn_base)
+
 add_library(tnn_device INTERFACE)
 target_sources(tnn_device INTERFACE ${TNN_DEVICE_SOURCES})
 target_link_libraries(tnn_device INTERFACE tnn_homie tnn_mqtt)
@@ -78,7 +82,7 @@ target_link_libraries(tnn_controller PRIVATE tnn_homie tnn_http tnn_loop tnn_mqt
 add_executable(tnn_echo_probe
     src/apps/echo_probe/echo_probe_main.c
 )
-target_link_libraries(tnn_echo_probe PRIVATE tnn_histogram tnn_loop tnn_mqtt tnn_platform)
+target_link_libraries(tnn_echo_probe PRIVATE tnn_bench tnn_histogram tnn_loop tnn_mqtt tnn_platform)
 
 add_executable(tnn_mqtt_dump
     src/apps/mqtt_dump/mqtt_dump_main.c
