@@ -18,7 +18,7 @@ internal b32 led_ws2812_is_on;
 
 internal b32 led_ws2812_show(const u8 red, const u8 green, const u8 blue)
 {
-    const u8 bytes[3] = { red, green, blue };
+    const u8 bytes[3] = { green, red, blue };
     const rmt_transmit_config_t config = {0};
     esp_err_t error = rmt_transmit(led_ws2812_channel, led_ws2812_encoder, bytes, sizeof(bytes), &config);
     if (error == ESP_OK)
