@@ -27,3 +27,13 @@ void bench_print_count(const char *name, const u64 count)
 {
     printf("  %-5s %10llu\n", name, (unsigned long long)count);
 }
+
+b32 bench_value_parse(const char *line, BenchValue *value)
+{
+    *value = (BenchValue){0};
+    if (line[0] != ' ')
+    {
+        return 0;
+    }
+    return sscanf(line, "%15s %lf %7s", value->name, &value->value, value->unit) >= 2;
+}

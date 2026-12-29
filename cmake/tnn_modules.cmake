@@ -93,6 +93,7 @@ set(TNN_VIRTUAL_LIGHT_SOURCES
 
 set(TNN_TESTS_PURE_SOURCES
     tests/base_test.c
+    tests/bench_test.c
     tests/test.c
     tests/histogram_test.c
     tests/homie/homie_description_test.c

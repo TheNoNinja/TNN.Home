@@ -115,7 +115,7 @@ add_executable(tnn_tests
     ${TNN_TESTS_PLATFORM_SOURCES}    
 )
 target_include_directories(tnn_tests PRIVATE tests)
-target_link_libraries(tnn_tests PRIVATE tnn_device tnn_histogram tnn_homie tnn_http tnn_loop tnn_mqtt tnn_platform)
+target_link_libraries(tnn_tests PRIVATE tnn_bench tnn_device tnn_histogram tnn_homie tnn_http tnn_loop tnn_mqtt tnn_platform)
 
 option (TNN_FUZZ "Build the libFuzzer target (Clang only)" OFF)
 if(TNN_FUZZ)

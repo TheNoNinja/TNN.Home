@@ -45,6 +45,9 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(base_test_datetime_write,    "base datetime write") \
 	X(base_test_random,            "base random") \
 \
+    X(bench_test_value_parse,   "bench value parse") \
+    X(bench_test_value_invalid, "bench value invalid") \
+\
 	X(histogram_test_index,       "histogram index") \
 	X(histogram_test_bounds,      "histogram bounds") \
 	X(histogram_test_percentiles, "histogram percentiles") \
