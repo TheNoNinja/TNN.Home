@@ -46,7 +46,7 @@ internal b32 bench_compare_line(const char *before_line, const char *after_line)
 {
     BenchValue before;
     BenchValue after;
-    if (!bench_value_parse(before_line, &before) || !bench_value_parse(after_line, &after))
+    if (!bench_value_parse(before_line, &before) || !bench_value_parse(after_line, &after) || strcmp(before.name, after.name) != 0)
     {
         return 0;
     }

@@ -24,7 +24,7 @@ target_include_directories(tnn_base INTERFACE src)
 
 add_library(tnn_bench INTERFACE)
 target_sources(tnn_bench INTERFACE ${TNN_BENCH_SOURCES})
-target_include_directories(tnn_bench INTERFACE tnn_base)
+target_link_libraries(tnn_bench INTERFACE tnn_base)
 
 add_library(tnn_device INTERFACE)
 target_sources(tnn_device INTERFACE ${TNN_DEVICE_SOURCES})

@@ -20,7 +20,6 @@
 #define ECHO_PROBE_PAYLOAD_MAX 16
 #define ECHO_PROBE_RX_MAX KB(64)
 #define ECHO_PROBE_RX_PACKET_MAX KB(64)
-#define ECHO_PROBE_LINE_MAX 256
 
 internal u8 echo_probe_rx_buffer[ECHO_PROBE_RX_MAX];
 internal u8 echo_probe_tx_buffer[ECHO_PROBE_TX_MAX];
