@@ -5,8 +5,6 @@
 #include "mqtt/mqtt.h"
 #include "platform/platform.h"
 
-#include <errno.h>
-#include <stdio.h>
 #include <string.h>
 
 #define ECHO_PROBE_BROKER_IP "127.0.0.1"
@@ -191,95 +189,11 @@ internal void echo_probe_print(const EchoProbe *p, const u64 port)
 
 }
 
-internal b32 echo_probe_compare_line(const char *before, const char *after)
-{
-    char name_before[16];
-    char name_after[16];
-    char unit[8] = "";
-    f64 value_before = 0.0;
-    f64 value_after = 0.0;
-    if (sscanf(before, "%15s %lf %7s", name_before, &value_before, unit) < 2 || sscanf(after, "%15s %lf", name_after, &value_after) != 2 || strcmp(name_before, name_after) != 0)
-    {
-        return 0;
-    }
-    const int decimals = unit[0] != '\0' ? 1 : 0;
-    printf("  %-6s %10.*f %-2s -> %10.*f", name_before, decimals, value_before, unit, decimals, value_after);
-    if (value_before > 0.0)
-    {
-        printf(" %-2s %+8.1f %%", unit, (value_after - value_before) / value_before * 100.0);
-    }
-    printf("\n");
-    return 1;
-}
-
-internal b32 echo_probe_compare(const char *before_path, const char *after_path)
-{
-    FILE *before = fopen(before_path, "r");
-    if (!before)
-    {
-        LOG_ERROR("cannot open %s: %s", before_path, strerror(errno));
-        return 0;
-    }
-
-    FILE *after = fopen(after_path, "r");
-    if (!after)
-    {
-        LOG_ERROR("cannot open %s: %s", after_path, strerror(errno));
-        fclose(before);
-        return 0;
-    }
-
-    char a[ECHO_PROBE_LINE_MAX];
-    char b[ECHO_PROBE_LINE_MAX];
-    b32 ok = 1;
-    for (u32 line = 1; ok; line++)
-    {
-        const b32 more_a = fgets(a, sizeof(a), before) != 0;
-        const b32 more_b = fgets(b, sizeof(b), after) != 0;
-        if (!more_a || !more_b)
-        {
-            if(more_a != more_b)
-            {
-                LOG_ERROR("%s ends at line %u, the other file goes on", more_a ? after_path : before_path, line);
-                ok = 0;
-            }
-            break;
-        }
-
-        a[strcspn(a, "\n")] = '\0';
-        b[strcspn(b, "\n")] = '\0';
-        if (a[0] == ' ')
-        {
-            ok = echo_probe_compare_line(a, b);
-        }
-        else 
-        {
-            const u64 name = strcspn(a, ":");
-            ok = name == strcspn(b, ":") && strncmp(a, b, name) == 0;
-            if (ok && strcmp(a, b) == 0)
-            {
-                printf("%s\n", a);
-            }
-            else if (ok)
-            {
-                printf("before: %s\nafter:  %s\n", a, b);
-            }
-        }
-        if (!ok)
-        {
-            LOG_ERROR("line %u does not match: '%s' and '%s'", line, a, b);
-        }
-    }
-    fclose(before);
-    fclose(after);
-    return ok;
-}
-
 int main(const int argc, char **argv)
 {
     if (argc == 4 && strcmp(argv[1], "compare") == 0)
     {
-        return echo_probe_compare(argv[2], argv[3]) ? 0 : 1;
+        return bench_compare(argv[2], argv[3]) ? 0 : 1;
     }
 
     u64 port = ECHO_PROBE_BROKER_PORT;

@@ -18,5 +18,6 @@ void bench_print_header(const char *program, const char *format, ...) __attribut
 void bench_print_count(const char *name, u64 count);
 
 b32 bench_value_parse(const char *line, BenchValue *value);
+b32 bench_compare(const char *before_path, const char *after_path);
 
 #endif
