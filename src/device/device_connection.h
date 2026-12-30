@@ -1,6 +1,8 @@
 #ifndef DEVICE_CONNECTION_H
 #define DEVICE_CONNECTION_H
 
+#include "loop/loop.h"
+
 #include "device/device_description.h"
 
 enum DeviceLogLevel 
@@ -13,7 +15,7 @@ enum DeviceLogLevel
 };
 typedef enum DeviceLogLevel DeviceLogLevel;
 
-b32 device_connect(Device *d, const char *ip, u16 port);
+b32 device_connect(Device *d, Loop *loop, const char *ip, u16 port);
 b32 device_announce(Device *d);
 b32 device_wait(Device *d);
 void device_subscribed(Device *d, u16 packet_id);

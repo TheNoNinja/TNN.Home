@@ -97,7 +97,7 @@ b32 device_announce(Device *d)
     return d->set_subscription != 0;
 }
 
-b32 device_connect(Device *d, const char *ip, const u16 port)
+b32 device_connect(Device *d, Loop *loop, const char *ip, const u16 port)
 {
     device_nil_check(d);
     if (d->has_error || device_description_build(d, d->description, DEVICE_DESCRIPTION_MAX).length == 0)
@@ -106,7 +106,7 @@ b32 device_connect(Device *d, const char *ip, const u16 port)
         return 0;
     }
 
-    d->client = mqtt_client_create(d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
+    d->client = mqtt_client_create(loop, d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
     d->client.should_reconnect = 1;
     const str will_topic = device_topic(d, d->will_topic, HOMIE_TOPIC_STATE, DEVICE_PROPERTY_NIL);
     return mqtt_client_connect(&d->client, ip, port, homie_id_str(&d->id), DEVICE_KEEP_ALIVE_SECONDS, will_topic, STR("lost"));

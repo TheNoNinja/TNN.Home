@@ -1,12 +1,12 @@
 #include "mqtt/mqtt_client.h"
 
-MqttClient mqtt_client_create(u8 *in_buffer, const u64 in_capacity, const u64 packet_max, u8 *out_buffer, const u64 out_capacity)
+MqttClient mqtt_client_create(Loop *loop, u8 *in_buffer, const u64 in_capacity, const u64 packet_max, u8 *out_buffer, const u64 out_capacity)
 {
     MqttClient c = {0};
     c.connection = mqtt_connection_create(in_buffer, in_capacity, packet_max, out_buffer, out_capacity);
-    c.loop = loop_create();
-    c.ping_timer = loop_timer_add(&c.loop);
-    c.retry_timer = loop_timer_add(&c.loop);
+    c.loop = loop;
+    c.ping_timer = loop_timer_add(c.loop);
+    c.retry_timer = loop_timer_add(c.loop);
     return c;
 }
 
@@ -59,9 +59,9 @@ internal b32 mqtt_client_try(MqttClient *c)
         return 0;
     }
     c->is_opening = 1;
-    loop_watch(&c->loop, c->sock);
-    loop_watch_write(&c->loop, c->sock, 1);
-    loop_timer_start(&c->loop, c->retry_timer, MQTT_CLIENT_TRY_MS);
+    loop_watch(c->loop, c->sock);
+    loop_watch_write(c->loop, c->sock, 1);
+    loop_timer_start(c->loop, c->retry_timer, MQTT_CLIENT_TRY_MS);
     return 1;
 }
 
@@ -79,18 +79,18 @@ internal b32 mqtt_client_greet(MqttClient *c)
 
 internal void mqtt_client_connected(MqttClient *c)
 {
-    loop_timer_stop(&c->loop, c->retry_timer);
+    loop_timer_stop(c->loop, c->retry_timer);
     c->reconnect_attempt = 0;
-    loop_timer_repeat(&c->loop, c->ping_timer, (u64)c->keep_alive_seconds * TIME_MS_PER_S);
+    loop_timer_repeat(c->loop, c->ping_timer, (u64)c->keep_alive_seconds * TIME_MS_PER_S);
 }
 
 internal b32 mqtt_client_lost(MqttClient *c)
 {
-    loop_unwatch(&c->loop, c->sock);
+    loop_unwatch(c->loop, c->sock);
     platform_close(&c->sock);
     c->is_opening = 0;
-    loop_timer_stop(&c->loop, c->ping_timer);
-    loop_timer_stop(&c->loop, c->retry_timer);
+    loop_timer_stop(c->loop, c->ping_timer);
+    loop_timer_stop(c->loop, c->retry_timer);
     if (!c->should_reconnect)
     {
         c->has_failed = 1;
@@ -100,7 +100,7 @@ internal b32 mqtt_client_lost(MqttClient *c)
     const u64 delay = mqtt_client_backoff_ms(c->reconnect_attempt, &c->random);
     c->reconnect_attempt += 1;
     LOG_INFO("next connection try in %u.%us", (unsigned)(delay / TIME_MS_PER_S), (unsigned)(delay % TIME_MS_PER_S / 100));
-    loop_timer_start(&c->loop, c->retry_timer, delay);
+    loop_timer_start(c->loop, c->retry_timer, delay);
     return 1;
 }
 
@@ -140,7 +140,7 @@ b32 mqtt_client_connect(MqttClient *c, const char *ip, const u16 port, const str
 
 b32 mqtt_client_wait(MqttClient *c)
 {
-    if (c->loop.timers[c->retry_timer].is_running && c->connection.state == MQTT_CONNECTION_CONNECTED)
+    if (c->loop->timers[c->retry_timer].is_running && c->connection.state == MQTT_CONNECTION_CONNECTED)
     {
         mqtt_client_connected(c);
     }
@@ -154,16 +154,16 @@ b32 mqtt_client_wait(MqttClient *c)
         {
             return mqtt_client_lost(c);
         }
-        loop_watch_write(&c->loop, c->sock, mqtt_connection_output(&c->connection).length > 0);
+        loop_watch_write(c->loop, c->sock, mqtt_connection_output(&c->connection).length > 0);
     }
 
-    if (!loop_wait(&c->loop))
+    if (!loop_wait(c->loop))
     {
-        c->has_failed = c->loop.stop_signal == 0;
+        c->has_failed = c->loop->stop_signal == 0;
         return 0;
     }
 
-    if (loop_has_timer_fired(&c->loop, c->retry_timer))
+    if (loop_has_timer_fired(c->loop, c->retry_timer))
     {
         if (c->sock.value == 0)
         {
@@ -179,12 +179,12 @@ b32 mqtt_client_wait(MqttClient *c)
 
     if (c->is_opening)
     {
-        return !loop_is_writable(&c->loop, c->sock) || mqtt_client_greet(c) || mqtt_client_lost(c);
+        return !loop_is_writable(c->loop, c->sock) || mqtt_client_greet(c) || mqtt_client_lost(c);
     }
 
-    if ((loop_has_timer_fired(&c->loop, c->ping_timer) && !(mqtt_connection_ping(&c->connection) && mqtt_client_send_pending(c))) ||
-        (loop_is_writable(&c->loop, c->sock) && !mqtt_client_send_pending(c)) ||
-        (loop_is_readable(&c->loop, c->sock) && !mqtt_client_receive(c)))
+    if ((loop_has_timer_fired(c->loop, c->ping_timer) && !(mqtt_connection_ping(&c->connection) && mqtt_client_send_pending(c))) ||
+        (loop_is_writable(c->loop, c->sock) && !mqtt_client_send_pending(c)) ||
+        (loop_is_readable(c->loop, c->sock) && !mqtt_client_receive(c)))
     {
         return mqtt_client_lost(c);
     }
@@ -228,9 +228,9 @@ b32 mqtt_client_publish(MqttClient *c, const str topic, const str payload, const
 
 int mqtt_client_close(MqttClient *c, const b32 ok)
 {
-    if (c->loop.stop_signal != 0)
+    if (c->loop->stop_signal != 0)
     {
-        LOG_INFO("signal %d (%s): disconnecting", c->loop.stop_signal, platform_signal_name(c->loop.stop_signal));
+        LOG_INFO("signal %d (%s): disconnecting", c->loop->stop_signal, platform_signal_name(c->loop->stop_signal));
     }
 
     int exit_code = 1;

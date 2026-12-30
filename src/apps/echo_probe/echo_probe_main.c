@@ -27,6 +27,7 @@ internal u8 echo_probe_tx_buffer[ECHO_PROBE_TX_MAX];
 typedef struct EchoProbe EchoProbe;
 struct EchoProbe 
 {
+    Loop loop;
     MqttClient client;
     PlatformHandle tick;
     u32 timeout;
@@ -52,7 +53,7 @@ internal b32 echo_probe_send(EchoProbe *p)
     p->sent += 1;
     if (p->rate == 0 || p->sent == p->count)
     {
-        loop_timer_start(&p->client.loop, p->timeout, ECHO_PROBE_TIMEOUT_MS);
+        loop_timer_start(&p->loop, p->timeout, ECHO_PROBE_TIMEOUT_MS);
     }
     return mqtt_client_publish(&p->client, STR(ECHO_PROBE_TOPIC), message, 0);
 }
@@ -70,7 +71,7 @@ internal b32 echo_probe_tick_start(EchoProbe *p)
         LOG_ERROR("the tick: %s", platform_error());
         return 0;
     }
-    loop_watch(&p->client.loop, p->tick);
+    loop_watch(&p->loop, p->tick);
     return 1;
 }
 
@@ -211,22 +212,23 @@ int main(const int argc, char **argv)
     p.interval_ns = rate > 0 ? TIME_NS_PER_S / rate : 0;
     p.round_trip = histogram_create();
     p.latency = histogram_create();
-    p.client = mqtt_client_create(echo_probe_rx_buffer, sizeof(echo_probe_rx_buffer), ECHO_PROBE_RX_PACKET_MAX, echo_probe_tx_buffer, sizeof(echo_probe_tx_buffer));
+    p.loop = loop_create();
+    p.client = mqtt_client_create(&p.loop, echo_probe_rx_buffer, sizeof(echo_probe_rx_buffer), ECHO_PROBE_RX_PACKET_MAX, echo_probe_tx_buffer, sizeof(echo_probe_tx_buffer));
     if (!mqtt_client_connect(&p.client, ECHO_PROBE_BROKER_IP, (u16)port, STR(ECHO_PROBE_CLIENT_ID), ECHO_PROBE_KEEP_ALIVE, STR_EMPTY, STR_EMPTY))
     {
         return 1;
     }
 
     b32 ok = mqtt_client_subscribe(&p.client, STR(ECHO_PROBE_TOPIC)) != 0;
-    p.timeout = loop_timer_add(&p.client.loop);
+    p.timeout = loop_timer_add(&p.loop);
     while(ok && !echo_probe_done(&p) && mqtt_client_wait(&p.client))
     {
-        if (loop_has_timer_fired(&p.client.loop, p.timeout))
+        if (loop_has_timer_fired(&p.loop, p.timeout))
         {
             ok = echo_probe_give_up(&p);
         }
 
-        if (ok && loop_is_readable(&p.client.loop, p.tick))
+        if (ok && loop_is_readable(&p.loop, p.tick))
         {
             ok = echo_probe_tick(&p);
         }
@@ -238,7 +240,7 @@ int main(const int argc, char **argv)
     }
 
     ok = ok && !p.client.has_failed;
-    if (ok && p.client.loop.stop_signal != 0)
+    if (ok && p.loop.stop_signal != 0)
     {
         LOG_INFO("stopped early after %u of %u messages", p.sent, p.count);
     }

@@ -434,10 +434,10 @@ void device_test_full_queue(void)
         filled -= count_read > 0 ? (u64)count_read : filled;
     }
 
-    const u32 tick = loop_timer_add(&d->client.loop);
+    const u32 tick = loop_timer_add(d->client.loop);
     for (u32 i = 0; i < 4 && d->properties[label].is_unsent; i++)
     {
-        loop_timer_start(&d->client.loop, tick, 1);
+        loop_timer_start(d->client.loop, tick, 1);
         TEST_EXPECT(device_wait(d));
         MqttPublish m = {0};
         while ((m = device_test_take_publish(&broker)).topic.length > 0)

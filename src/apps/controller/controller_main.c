@@ -44,13 +44,13 @@ internal b32 controller_packets_handle(Controller *c)
 
 internal b32 controller_run(Controller *c)
 {
-    const u32 heartbeat = loop_timer_add(&c->client.loop);
-    loop_timer_repeat(&c->client.loop, heartbeat, CONTROLLER_HEARTBEAT_MS);
-    loop_watch(&c->client.loop, platform_stdin());
+    const u32 heartbeat = loop_timer_add(&c->loop);
+    loop_timer_repeat(&c->loop, heartbeat, CONTROLLER_HEARTBEAT_MS);
+    loop_watch(&c->loop, platform_stdin());
 
     while(mqtt_client_wait(&c->client))
     {
-        if (loop_is_readable(&c->client.loop, platform_stdin()))
+        if (loop_is_readable(&c->loop, platform_stdin()))
         {
             b32 is_closed = 0;
             if (!controller_commands_receive(c, &is_closed))
@@ -74,7 +74,7 @@ internal b32 controller_run(Controller *c)
             return 0;
         }
 
-        if (loop_has_timer_fired(&c->client.loop, heartbeat))
+        if (loop_has_timer_fired(&c->loop, heartbeat))
         {
             controller_events_heartbeat(c);
         }
@@ -96,7 +96,8 @@ int main(const int argc, char **argv)
     }
 
     Controller *c = &controller;
-    c->client = mqtt_client_create(controller_rx_buffer, sizeof(controller_rx_buffer), CONTROLLER_RX_PACKET_MAX, controller_tx_buffer, sizeof(controller_tx_buffer));
+    c->loop = loop_create();
+    c->client = mqtt_client_create(&c->loop, controller_rx_buffer, sizeof(controller_rx_buffer), CONTROLLER_RX_PACKET_MAX, controller_tx_buffer, sizeof(controller_tx_buffer));
     c->client.should_reconnect = 1;
     if (!mqtt_client_connect(&c->client, CONTROLLER_BROKER_IP, (u16)broker_port, STR(CONTROLLER_CLIENT_ID), CONTROLLER_KEEP_ALIVE, STR_EMPTY, STR_EMPTY))
     {

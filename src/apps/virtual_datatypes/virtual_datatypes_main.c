@@ -64,22 +64,22 @@ int main(const int argc, char **argv)
     device_set_str(device, label, STR("Desk lamp"));
     device_set_str(device, scene, STR("{\"name\":\"reading\"}"));
 
-    if (!device_connect(device, VIRTUAL_DATATYPES_BROKER_IP, (u16)port))
+    Loop loop = loop_create();
+    if (!device_connect(device, &loop, VIRTUAL_DATATYPES_BROKER_IP, (u16)port))
     {
         return 1;
     }
 
     printf("b+Enter for button press; Enter or Ctrl+C to disconnect\n");
-    Loop *loop = &device->client.loop;
-    loop_watch(loop, platform_stdin());
-    const u32 ramp = loop_timer_add(loop);
+    loop_watch(&loop, platform_stdin());
+    const u32 ramp = loop_timer_add(&loop);
     i64 level_now = 0;
     i64 level_target = 0;
     b32 has_alert = 0;
     b32 ok = 1;
     while (ok && device_wait(device))
     {
-        if (loop_is_readable(loop, platform_stdin()))
+        if (loop_is_readable(&loop, platform_stdin()))
         {
             u8 line[64];
             const i64 count = platform_receive(platform_stdin(), (str){ line, sizeof(line) });
@@ -100,11 +100,11 @@ int main(const int argc, char **argv)
             if (event.property_ref == level)
             {
                 level_target = event.integer;
-                loop_timer_repeat(loop, ramp, VIRTUAL_DATATYPES_RAMP_MS);
+                loop_timer_repeat(&loop, ramp, VIRTUAL_DATATYPES_RAMP_MS);
             }
         }
 
-        if (ok && loop_has_timer_fired(loop, ramp))
+        if (ok && loop_has_timer_fired(&loop, ramp))
         {
             i64 step = level_target - level_now;
             if (step > VIRTUAL_DATATYPES_RAMP_STEP)
@@ -131,7 +131,7 @@ int main(const int argc, char **argv)
             has_alert = is_full;
             if (ok && level_now == level_target)
             {
-                loop_timer_stop(loop, ramp);
+                loop_timer_stop(&loop, ramp);
                 ok = device_log(device, DEVICE_LOG_INFO, STR("The level reached its target"));
             }
         }

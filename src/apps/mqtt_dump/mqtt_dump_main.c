@@ -1,4 +1,5 @@
 #include "base/base.h"
+#include "loop/loop.h"
 #include "mqtt/mqtt.h"
 
 #include <stdio.h>
@@ -45,7 +46,8 @@ int main(const int argc, const char **argv)
         return 1;
     }
 
-    MqttClient client = mqtt_client_create(mqtt_dump_rx_buffer, sizeof(mqtt_dump_rx_buffer), MQTT_DUMP_RX_PACKET_MAX, mqtt_dump_tx_buffer, sizeof(mqtt_dump_tx_buffer));
+    Loop loop = loop_create();
+    MqttClient client = mqtt_client_create(&loop, mqtt_dump_rx_buffer, sizeof(mqtt_dump_rx_buffer), MQTT_DUMP_RX_PACKET_MAX, mqtt_dump_tx_buffer, sizeof(mqtt_dump_tx_buffer));
     if (!mqtt_client_connect(&client, MQTT_DUMP_BROKER_IP, (u16)port, STR(MQTT_DUMP_CLIENT_ID), MQTT_DUMP_KEEP_ALIVE, STR_EMPTY, STR_EMPTY))
     {
         return 1;

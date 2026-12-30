@@ -26,17 +26,18 @@ int main(const int argc, char **argv)
     virtual_light_create(light, STR(VIRTUAL_LIGHT_ID), STR("TNN Virtual light"));
     Device *device = &virtual_light.device;
 
-    if (!device_connect(device, VIRTUAL_LIGHT_BROKER_IP, port))
+    Loop loop = loop_create();
+    if (!device_connect(device, &loop, VIRTUAL_LIGHT_BROKER_IP, port))
     {
         return 1;
     }
 
     printf("Press Enter or Ctrl+C to disconnect\n");
-    loop_watch(&device->client.loop, platform_stdin());
+    loop_watch(&loop, platform_stdin());
     b32 ok = 1;
     while (ok && device_wait(device))
     {
-        if (loop_is_readable(&device->client.loop, platform_stdin()))
+        if (loop_is_readable(&loop, platform_stdin()))
         {
             break;
         }

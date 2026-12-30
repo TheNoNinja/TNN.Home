@@ -6,6 +6,7 @@
 #define DEVICE_TEST_PORT 18873
 
 internal Device device_test_connection_device;
+internal Loop device_test_loop;
 
 void device_test_publish(const DeviceTestBroker *broker, const str topic, const str payload)
 {
@@ -19,10 +20,11 @@ void device_test_start(Device *d, DeviceTestBroker *broker)
 {
     PlatformHandle ends[2];
     TEST_EXPECT(platform_socket_pair(ends));
-    d->client = mqtt_client_create(d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
+    device_test_loop = loop_create();
+    d->client = mqtt_client_create(&device_test_loop, d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
     d->client.connection.state = MQTT_CONNECTION_CONNECTED;
     d->client.sock = ends[0];
-    loop_watch(&d->client.loop, ends[0]);
+    loop_watch(d->client.loop, ends[0]);
     broker->end = ends[1];
     broker->framer = mqtt_framer_create(broker->bytes, sizeof(broker->bytes), sizeof(broker->bytes));
 }
@@ -213,10 +215,11 @@ void device_test_reconnect(void)
     const DeviceNodeRef light = device_add_node(d, STR("light"), STR_EMPTY);
     const DevicePropertyRef on = device_add_property(d, light, STR("on"), STR_EMPTY, HOMIE_DATATYPE_BOOLEAN);
     TEST_EXPECT(device_set_bool(d, on, 1));
-    TEST_EXPECT(device_connect(d, "127.0.0.1", DEVICE_TEST_PORT) && d->client.is_opening);
-    const u32 guard = loop_timer_add(&d->client.loop);
-    loop_timer_repeat(&d->client.loop, guard, 3000);
-    const u32 tick = loop_timer_add(&d->client.loop);
+    device_test_loop = loop_create();
+    TEST_EXPECT(device_connect(d, &device_test_loop, "127.0.0.1", DEVICE_TEST_PORT) && d->client.is_opening);
+    const u32 guard = loop_timer_add(d->client.loop);
+    loop_timer_repeat(d->client.loop, guard, 3000);
+    const u32 tick = loop_timer_add(d->client.loop);
     const str values[] = { STR("true"), STR("false") };
     for (u32 session = 0; session < 2; session++)
     {
@@ -226,7 +229,7 @@ void device_test_reconnect(void)
         TEST_EXPECT(platform_send(broker.end, (str){ (u8 *)connack, sizeof(connack) }) == sizeof(connack));
         DeviceEvent event = {0};
         TEST_EXPECT(device_wait(d) && !device_next(d, &event) && d->should_announce);
-        loop_timer_start(&d->client.loop, tick, 1);
+        loop_timer_start(d->client.loop, tick, 1);
         TEST_EXPECT(device_wait(d) && !d->should_announce);
         MqttPublish m = device_test_take_publish(&broker);
         TEST_EXPECT_STR(m.payload, STR("init"));
@@ -241,7 +244,7 @@ void device_test_reconnect(void)
         platform_close(&broker.end);
         TEST_EXPECT(device_wait(d) && !device_is_connected(d) && d->client.sock.value == 0);
         TEST_EXPECT(device_set_bool(d, on, 0));
-        loop_timer_start(&d->client.loop, d->client.retry_timer, 0);
+        loop_timer_start(d->client.loop, d->client.retry_timer, 0);
     }
     platform_close(&listener);
     TEST_EXPECT(device_close(d, 1) == 1);

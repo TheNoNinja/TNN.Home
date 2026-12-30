@@ -16,21 +16,22 @@ void mqtt_test_client(void)
     TEST_EXPECT(platform_socket_pair(ends));
     u8 in[16];
     u8 out[16];
-    MqttClient c = mqtt_client_create(in, sizeof(in), sizeof(in), out, sizeof(out));
+    Loop loop = loop_create();
+    MqttClient c = mqtt_client_create(&loop, in, sizeof(in), sizeof(in), out, sizeof(out));
     c.connection.state = MQTT_CONNECTION_CONNECTED;
     c.sock = ends[0];
-    loop_watch(&c.loop, ends[0]);
-    loop_timer_repeat(&c.loop, c.ping_timer, 20);
+    loop_watch(&loop, ends[0]);
+    loop_timer_repeat(&loop, c.ping_timer, 20);
     u8 got[16];
 
     const u8 pingreq[] = { 0xC0, 0x00 };
-    TEST_EXPECT(mqtt_client_wait(&c) && loop_has_timer_fired(&c.loop, c.ping_timer));
+    TEST_EXPECT(mqtt_client_wait(&c) && loop_has_timer_fired(&loop, c.ping_timer));
     u64 length = mqtt_test_client_sent(ends[1], got, sizeof(got));
     TEST_EXPECT_BYTES(got, length, pingreq, sizeof(pingreq));
 
     const u8 pingresp[] = { 0xD0, 0x00 };
     TEST_EXPECT(platform_send(ends[1], (str){ (u8 *)pingresp, sizeof(pingresp) }) == sizeof(pingresp));
-    TEST_EXPECT(mqtt_client_wait(&c) && !loop_has_timer_fired(&c.loop, c.ping_timer));
+    TEST_EXPECT(mqtt_client_wait(&c) && !loop_has_timer_fired(&loop, c.ping_timer));
     MqttPacket p = {0};
     TEST_EXPECT(mqtt_connection_next(&c.connection, &p) && p.type == MQTT_PINGRESP && !c.connection.is_waiting_on_ping);
 
@@ -46,10 +47,11 @@ void mqtt_test_client(void)
     platform_close(&ends[1]);
 
     TEST_EXPECT(platform_socket_pair(ends));
-    c = mqtt_client_create(in, sizeof(in), sizeof(in), out, sizeof(out));
+    loop = loop_create();
+    c = mqtt_client_create(&loop, in, sizeof(in), sizeof(in), out, sizeof(out));
     c.sock = ends[0];
-    loop_watch(&c.loop, ends[0]);
-    loop_timer_repeat(&c.loop, c.ping_timer, 20);
+    loop_watch(&loop, ends[0]);
+    loop_timer_repeat(&loop, c.ping_timer, 20);
     TEST_EXPECT(mqtt_client_wait(&c) && !c.has_failed);
     TEST_EXPECT(!mqtt_client_wait(&c) && c.has_failed);
     TEST_EXPECT(mqtt_client_close(&c, 1) == 1 && c.sock.value == 0);
@@ -68,19 +70,20 @@ void mqtt_test_client_drain(void)
     }
     u8 in[16];
     u8 out[64];
-    MqttClient c = mqtt_client_create(in, sizeof(in), sizeof(in), out, sizeof(out));
+    Loop loop = loop_create();
+    MqttClient c = mqtt_client_create(&loop, in, sizeof(in), sizeof(in), out, sizeof(out));
     c.connection.state = MQTT_CONNECTION_CONNECTED;
     c.sock = ends[0];
-    loop_watch(&c.loop, ends[0]);
+    loop_watch(&loop, ends[0]);
 
     const str payload = STR("number of bytes of a value that must wait...");
     TEST_EXPECT(mqtt_client_publish(&c, STR("a/b"), payload, 0));
     TEST_EXPECT(mqtt_connection_output(&c.connection).length == 51);
     TEST_EXPECT(!mqtt_client_publish(&c, STR("a/b"), payload, 0));
 
-    const u32 t = loop_timer_add(&c.loop);
-    loop_timer_start(&c.loop, t, 1);
-    TEST_EXPECT(mqtt_client_wait(&c) && c.loop.watches[0].should_write);
+    const u32 t = loop_timer_add(&loop);
+    loop_timer_start(&loop, t, 1);
+    TEST_EXPECT(mqtt_client_wait(&c) && loop.watches[0].should_write);
     TEST_EXPECT(mqtt_connection_output(&c.connection).length == 51);
 
     u8 got[1024];
@@ -89,7 +92,7 @@ void mqtt_test_client_drain(void)
     }
     const u8 pingresp[] = { 0xD0, 0x00 };
     TEST_EXPECT(platform_send(ends[1], (str){ (u8 *)pingresp, sizeof(pingresp) }) == sizeof(pingresp));
-    TEST_EXPECT(mqtt_client_wait(&c) && !c.loop.watches[0].should_write);
+    TEST_EXPECT(mqtt_client_wait(&c) && !loop.watches[0].should_write);
     TEST_EXPECT(mqtt_connection_output(&c.connection).length == 0);
     const u64 length = mqtt_test_client_sent(ends[1], got, sizeof(got));
     TEST_EXPECT(length == 51 && got[0] == 0x30 && got[50] == '.');
@@ -132,13 +135,14 @@ void mqtt_test_client_reconnect(void)
     TEST_EXPECT(platform_tcp_listen("127.0.0.1", MQTT_TEST_CLIENT_PORT, &listener));
     u8 in[64];
     u8 out[64];
-    MqttClient c = mqtt_client_create(in, sizeof(in), sizeof(in), out, sizeof(out));
+    Loop loop = loop_create();
+    MqttClient c = mqtt_client_create(&loop, in, sizeof(in), sizeof(in), out, sizeof(out));
     c.should_reconnect = 1;
     TEST_EXPECT(mqtt_client_connect(&c, "127.0.0.1", MQTT_TEST_CLIENT_PORT, STR("tnn-test"), 10, STR_EMPTY, STR_EMPTY));
     TEST_EXPECT(c.is_opening && !mqtt_client_publish(&c, STR("a/b"), STR("x"), 0));
-    const u32 tick = loop_timer_add(&c.loop);
-    const u32 guard = loop_timer_add(&c.loop);
-    loop_timer_repeat(&c.loop, guard, 3000);
+    const u32 tick = loop_timer_add(&loop);
+    const u32 guard = loop_timer_add(&loop);
+    loop_timer_repeat(&loop, guard, 3000);
     for (u32 session = 0; session < 2; session++)
     {
         TEST_EXPECT(mqtt_test_client_readable(listener));
@@ -156,16 +160,16 @@ void mqtt_test_client_reconnect(void)
         TEST_EXPECT(mqtt_client_wait(&c) && mqtt_connection_next(&c.connection, &packet));
         TEST_EXPECT(packet.type == MQTT_CONNACK && c.connection.state == MQTT_CONNECTION_CONNECTED);
         TEST_EXPECT(mqtt_client_publish(&c, STR("a/b"), STR("x"), 0));
-        loop_timer_start(&c.loop, tick, 1);
-        TEST_EXPECT(mqtt_client_wait(&c) && c.reconnect_attempt == 0 && c.loop.timers[c.ping_timer].is_running);
+        loop_timer_start(&loop, tick, 1);
+        TEST_EXPECT(mqtt_client_wait(&c) && c.reconnect_attempt == 0 && loop.timers[c.ping_timer].is_running);
         
         platform_close(&end);
         TEST_EXPECT(mqtt_client_wait(&c));
         TEST_EXPECT(c.sock.value == 0 && c.reconnect_attempt == 1 && c.connection.state != MQTT_CONNECTION_CONNECTED);
-        TEST_EXPECT(c.loop.timers[c.retry_timer].is_running && !c.loop.timers[c.ping_timer].is_running);
+        TEST_EXPECT(loop.timers[c.retry_timer].is_running && !loop.timers[c.ping_timer].is_running);
         TEST_EXPECT(mqtt_connection_output(&c.connection).length == 0);
 
-        loop_timer_start(&c.loop, c.retry_timer, 0);
+        loop_timer_start(&loop, c.retry_timer, 0);
         TEST_EXPECT(mqtt_client_wait(&c) && c.is_opening && c.sock.value != 0);
     }
 

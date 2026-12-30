@@ -48,6 +48,7 @@ typedef enum ControllerSetResult ControllerSetResult;
 typedef struct Controller Controller;
 struct Controller
 {
+    Loop loop;
     MqttClient client;
     ControllerDevice devices[CONTROLLER_DEVICE_MAX];
     u8 line[CONTROLLER_COMMAND_MAX];

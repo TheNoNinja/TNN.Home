@@ -14,7 +14,7 @@ typedef struct MqttClient MqttClient;
 struct MqttClient 
 {
     MqttConnection connection;
-    Loop loop;
+    Loop *loop;
     PlatformHandle sock;
     u32 ping_timer;
     u32 retry_timer;
@@ -31,7 +31,7 @@ struct MqttClient
     b32 has_failed;
 };
 
-MqttClient mqtt_client_create(u8 *in_buffer, u64 in_capacity, u64 packet_max, u8 *out_buffer, u64 out_capacity);
+MqttClient mqtt_client_create(Loop *loop, u8 *in_buffer, u64 in_capacity, u64 packet_max, u8 *out_buffer, u64 out_capacity);
 b32 mqtt_client_connect(MqttClient *c, const char *ip, u16 port, str client_id, u16 keep_alive_seconds, str will_topic, str will_payload);
 b32 mqtt_client_wait(MqttClient *c);
 b32 mqtt_client_subscribe(MqttClient *c, str topic_filter);
