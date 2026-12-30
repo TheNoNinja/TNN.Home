@@ -138,8 +138,12 @@ b32 mqtt_client_connect(MqttClient *c, const char *ip, const u16 port, const str
     return 1;
 }
 
-b32 mqtt_client_wait(MqttClient *c)
+b32 mqtt_client_before_wait(MqttClient *c)
 {
+    if (c->has_failed)
+    {
+        return 0;
+    }
     if (c->loop->timers[c->retry_timer].is_running && c->connection.state == MQTT_CONNECTION_CONNECTED)
     {
         mqtt_client_connected(c);
@@ -156,10 +160,13 @@ b32 mqtt_client_wait(MqttClient *c)
         }
         loop_watch_write(c->loop, c->sock, mqtt_connection_output(&c->connection).length > 0);
     }
+    return 1;
+}
 
-    if (!loop_wait(c->loop))
+b32 mqtt_client_after_wait(MqttClient *c)
+{
+    if (c->has_failed)
     {
-        c->has_failed = c->loop->stop_signal == 0;
         return 0;
     }
 
@@ -189,6 +196,20 @@ b32 mqtt_client_wait(MqttClient *c)
         return mqtt_client_lost(c);
     }
     return 1;
+}
+
+b32 mqtt_client_wait(MqttClient *c)
+{
+    if (!mqtt_client_before_wait(c))
+    {
+        return 0;
+    }
+    if (!loop_wait(c->loop))
+    {
+        c->has_failed = c->loop->stop_signal == 0;
+        return 0;
+    }
+    return mqtt_client_after_wait(c);
 }
 
 internal b32 mqtt_client_is_connected(const MqttClient *c, const str topic)
@@ -238,6 +259,9 @@ int mqtt_client_close(MqttClient *c, const b32 ok)
     {
         exit_code = 0;
     }
+    loop_unwatch(c->loop, c->sock);
+    loop_timer_stop(c->loop, c->ping_timer);
+    loop_timer_stop(c->loop, c->retry_timer);
     platform_close(&c->sock);
     return exit_code;
 }

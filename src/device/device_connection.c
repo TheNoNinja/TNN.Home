@@ -112,7 +112,7 @@ b32 device_connect(Device *d, Loop *loop, const char *ip, const u16 port)
     return mqtt_client_connect(&d->client, ip, port, homie_id_str(&d->id), DEVICE_KEEP_ALIVE_SECONDS, will_topic, STR("lost"));
 }
 
-b32 device_wait(Device *d)
+internal void device_owed_publish(Device *d)
 {
     device_nil_check(d);
     if (device_is_connected(d) && mqtt_connection_output(&d->client.connection).length == 0)
@@ -126,7 +126,23 @@ b32 device_wait(Device *d)
             device_unsent_publish(d);
         }
     }
+}
+
+b32 device_wait(Device *d)
+{
+    device_owed_publish(d);
     return mqtt_client_wait(&d->client);
+}
+
+void device_before_wait(Device *d)
+{
+    device_owed_publish(d);
+    mqtt_client_before_wait(&d->client);
+}
+
+void device_after_wait(Device *d)
+{
+    mqtt_client_after_wait(&d->client);
 }
 
 void device_subscribed(Device *d, const u16 packet_id)

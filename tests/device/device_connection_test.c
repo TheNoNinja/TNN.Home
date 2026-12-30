@@ -6,6 +6,7 @@
 #define DEVICE_TEST_PORT 18873
 
 internal Device device_test_connection_device;
+internal Device device_test_shared_device;
 internal Loop device_test_loop;
 
 void device_test_publish(const DeviceTestBroker *broker, const str topic, const str payload)
@@ -16,17 +17,22 @@ void device_test_publish(const DeviceTestBroker *broker, const str topic, const 
     TEST_EXPECT(!w.has_overflown && platform_send(broker->end, writer_to_str(&w)) == (i64)w.length);
 }
 
-void device_test_start(Device *d, DeviceTestBroker *broker)
+void device_test_start_on(Device *d, Loop *loop, DeviceTestBroker *broker)
 {
     PlatformHandle ends[2];
     TEST_EXPECT(platform_socket_pair(ends));
-    device_test_loop = loop_create();
-    d->client = mqtt_client_create(&device_test_loop, d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
+    d->client = mqtt_client_create(loop, d->rx, DEVICE_RX_MAX, DEVICE_RX_PACKET_MAX, d->tx, DEVICE_TX_MAX);
     d->client.connection.state = MQTT_CONNECTION_CONNECTED;
     d->client.sock = ends[0];
-    loop_watch(d->client.loop, ends[0]);
+    loop_watch(loop, ends[0]);
     broker->end = ends[1];
     broker->framer = mqtt_framer_create(broker->bytes, sizeof(broker->bytes), sizeof(broker->bytes));
+}
+
+void device_test_start(Device *d, DeviceTestBroker *broker)
+{
+    device_test_loop = loop_create();
+    device_test_start_on(d, &device_test_loop, broker);
 }
 
 b32 device_test_take(DeviceTestBroker *broker, MqttFixedHeader *header, str *body)
@@ -309,4 +315,82 @@ void device_test_alerts_kept(void)
     TEST_EXPECT_STR(m.payload, STR("The lamp is too hot"));
     platform_close(&d->client.sock);
     platform_close(&broker.end);
+}
+
+internal b32 device_test_round(Loop *loop, Device **devices, const u32 count)
+{
+    for (u32 i = 0; i < count; i++)
+    {
+        device_before_wait(devices[i]);
+    }
+    if (!loop_wait(loop))
+    {
+        return 0;
+    }
+    for (u32 i = 0; i < count; i++)
+    {
+        device_after_wait(devices[i]);
+    }
+    return 1;
+}
+
+void device_test_shared_loop(void)
+{
+    Loop              loop       = loop_create();
+    Device           *devices[2] = { &device_test_connection_device, &device_test_shared_device };
+    DeviceTestBroker  brokers[2] = {0};
+    DevicePropertyRef on[2]      = {0};
+    const str         ids[2]     = { STR("tnn-test-1"), STR("tnn-test-2") };
+    const str         states[2]  = { STR("homie/5/tnn-test-1/$state"), STR("homie/5/tnn-test-2/$state") };
+    for (u32 i = 0; i < 2; i++)
+    {
+        device_create(devices[i], ids[i], STR_EMPTY);
+        const DeviceNodeRef light = device_add_node(devices[i], STR("light"), STR_EMPTY);
+        on[i] = device_add_property(devices[i], light, STR("on"), STR_EMPTY, HOMIE_DATATYPE_BOOLEAN);
+        device_property_is_settable(devices[i], on[i], 1);
+        device_test_start_on(devices[i], &loop, &brokers[i]);
+        devices[i]->should_announce = 1;
+    }
+    const u32 guard = loop_timer_add(&loop);
+    loop_timer_repeat(&loop, guard, 3000);
+    const u8        suback[] = { 0x90, 0x03, 0x00, 0x01, 0x00 };
+    DeviceEvent     event    = {0};
+    MqttFixedHeader header   = {0};
+    str             body     = STR_EMPTY;
+    TEST_EXPECT(platform_send(brokers[0].end, (str){ (u8 *)suback, sizeof(suback) }) == sizeof(suback));
+    TEST_EXPECT(device_test_round(&loop, devices, 2));
+    for (u32 i = 0; i < 2; i++)
+    {
+        TEST_EXPECT(!device_next(devices[i], &event));
+        MqttPublish m = device_test_take_publish(&brokers[i]);
+        TEST_EXPECT_STR(m.topic, states[i]);
+        TEST_EXPECT_STR(m.payload, STR("init"));
+        TEST_EXPECT(device_test_take_publish(&brokers[i]).payload.length > 0); // the $description
+        TEST_EXPECT(device_test_take(&brokers[i], &header, &body) && header.type == MQTT_SUBSCRIBE);
+    }
+    TEST_EXPECT_STR(device_test_take_publish(&brokers[0]).payload, STR("ready"));
+    TEST_EXPECT(device_test_take_publish(&brokers[1]).topic.length == 0 && devices[1]->set_subscription != 0);
+    TEST_EXPECT(platform_send(brokers[1].end, (str){ (u8 *)suback, sizeof(suback) }) == sizeof(suback));
+    TEST_EXPECT(device_test_round(&loop, devices, 2) && !device_next(devices[1], &event));
+    TEST_EXPECT_STR(device_test_take_publish(&brokers[1]).payload, STR("ready"));
+
+    device_test_publish(&brokers[1], STR("homie/5/tnn-test-2/light/on/set"), STR("true"));
+    TEST_EXPECT(device_test_round(&loop, devices, 2));
+    TEST_EXPECT(!device_next(devices[0], &event));
+    TEST_EXPECT(device_next(devices[1], &event) && event.property_ref == on[1] && event.boolean == 1);
+    TEST_EXPECT(device_set_bool(devices[1], on[1], 1));
+    MqttPublish m = device_test_take_publish(&brokers[1]);
+    TEST_EXPECT_STR(m.topic, STR("homie/5/tnn-test-2/light/on"));
+    TEST_EXPECT_STR(m.payload, STR("true"));
+    TEST_EXPECT(device_test_take_publish(&brokers[0]).topic.length == 0);
+
+    for (u32 i = 0; i < 2; i++)
+    {
+        TEST_EXPECT(device_close(devices[i], 1) == 0);
+        m = device_test_take_publish(&brokers[i]);
+        TEST_EXPECT_STR(m.topic, states[i]);
+        TEST_EXPECT_STR(m.payload, STR("disconnected"));
+        platform_close(&brokers[i].end);
+    }
+    TEST_EXPECT(loop.watch_count == 0);
 }

@@ -134,6 +134,7 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(device_test_description,  "device description") \
 	X(device_test_lifecycle,    "device lifecycle") \
 	X(device_test_reconnect,    "device reconnect") \
+	X(device_test_shared_loop,  "device shared loop") \
 	X(device_test_log,          "device log") \
 	X(device_test_alert,        "device alert") \
 	X(device_test_alerts_kept,  "device alerts kept") \
@@ -153,10 +154,11 @@ u32 test_run(const TestCase *cases, u32 count);
 	X(loop_test_writable,      "loop writable") \
 	X(loop_test_unwatch,       "loop unwatch") \
 \
-	X(mqtt_test_client,           "mqtt client") \
-	X(mqtt_test_client_drain,     "mqtt client drain") \
-	X(mqtt_test_client_backoff,   "mqtt client backoff") \
-	X(mqtt_test_client_reconnect, "mqtt client reconnect") \
+	X(mqtt_test_client,             "mqtt client") \
+	X(mqtt_test_client_drain,       "mqtt client drain") \
+	X(mqtt_test_client_backoff,     "mqtt client backoff") \
+	X(mqtt_test_client_reconnect,   "mqtt client reconnect") \
+	X(mqtt_test_client_shared_loop, "mqtt client reconnect") \
 \
 	X(platform_test_time,        "platform time") \
 	X(platform_test_time_mono,   "platform time mono") \

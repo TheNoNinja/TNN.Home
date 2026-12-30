@@ -5,7 +5,7 @@
 #include "platform/platform.h"
 
 #define LOOP_WATCH_MAX 16
-#define LOOP_TIMER_MAX 4
+#define LOOP_TIMER_MAX 16
 
 typedef struct LoopTimer LoopTimer;
 struct LoopTimer 

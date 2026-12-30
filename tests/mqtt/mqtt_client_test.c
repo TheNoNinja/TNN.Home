@@ -3,6 +3,7 @@
 #include "platform/platform.h"
 
 #define MQTT_TEST_CLIENT_PORT 18872
+#define MQTT_TEST_CLIENT_COUNT 3
 
 internal u64 mqtt_test_client_sent(const PlatformHandle end, u8 *bytes, const u64 capacity)
 {
@@ -180,4 +181,78 @@ void mqtt_test_client_reconnect(void)
     }
     TEST_EXPECT(c.reconnect_attempt == 2 && c.sock.value == 0);
     TEST_EXPECT(mqtt_client_close(&c, 1) == 1);
+}
+
+internal u32 mqtt_test_client_round(Loop *loop, MqttClient *clients, const u32 count)
+{
+    for (u32 i = 0; i < count; i++)
+    {
+        mqtt_client_before_wait(&clients[i]);
+    }
+    if (!loop_wait(loop))
+    {
+        return 0;
+    }
+    u32 running = 0;
+    for (u32 i = 0; i < count; i++)
+    {
+        running += mqtt_client_after_wait(&clients[i]) ? 1 : 0;
+    }
+    return running;
+}
+
+void mqtt_test_client_shared_loop(void)
+{
+    Loop           loop = loop_create();
+    MqttClient     clients[MQTT_TEST_CLIENT_COUNT];
+    PlatformHandle brokers[MQTT_TEST_CLIENT_COUNT];
+    u8             in[MQTT_TEST_CLIENT_COUNT][16];
+    u8             out[MQTT_TEST_CLIENT_COUNT][16];
+    for (u32 i = 0; i < MQTT_TEST_CLIENT_COUNT; i++)
+    {
+        PlatformHandle ends[2];
+        TEST_EXPECT(platform_socket_pair(ends));
+        clients[i] = mqtt_client_create(&loop, in[i], sizeof(in[i]), sizeof(in[i]), out[i], sizeof(out[i]));
+        clients[i].connection.state = MQTT_CONNECTION_CONNECTED;
+        clients[i].sock             = ends[0];
+        loop_watch(&loop, ends[0]);
+        brokers[i] = ends[1];
+    }
+
+    const u32 guard = loop_timer_add(&loop);
+    loop_timer_repeat(&loop, guard, 3000);
+    u8 got[16];
+    const u8 pingreq[] = { 0xC0, 0x00 };
+    loop_timer_start(&loop, clients[1].ping_timer, 20);
+    TEST_EXPECT(mqtt_test_client_round(&loop, clients, MQTT_TEST_CLIENT_COUNT) == 3);
+    u64 length = mqtt_test_client_sent(brokers[1], got, sizeof(got));
+    TEST_EXPECT_BYTES(got, length, pingreq, sizeof(pingreq));
+    TEST_EXPECT(mqtt_test_client_sent(brokers[0], got, sizeof(got)) == 0);
+    TEST_EXPECT(mqtt_test_client_sent(brokers[2], got, sizeof(got)) == 0);
+
+    const u8   pingresp[] = { 0xD0, 0x00 };
+    MqttPacket p          = {0};
+    TEST_EXPECT(platform_send(brokers[1], (str){ (u8 *)pingresp, sizeof(pingresp) }) == sizeof(pingresp));
+    TEST_EXPECT(mqtt_test_client_round(&loop, clients, MQTT_TEST_CLIENT_COUNT) == 3);
+    TEST_EXPECT(mqtt_connection_next(&clients[1].connection, &p) && p.type == MQTT_PINGRESP);
+    TEST_EXPECT(!mqtt_connection_next(&clients[0].connection, &p) && !mqtt_connection_next(&clients[2].connection, &p));
+    platform_close(&brokers[0]);
+    TEST_EXPECT(mqtt_test_client_round(&loop, clients, MQTT_TEST_CLIENT_COUNT) == 2); // prints "the broker closed the connection"
+    TEST_EXPECT(clients[0].has_failed && clients[0].sock.value == 0 && loop.watch_count == 2);
+
+    const u8 publish[] = { 0x30, 0x04, 0x00, 0x01, 'a', 'x' };
+    TEST_EXPECT(platform_send(brokers[2], (str){ (u8 *)publish, sizeof(publish) }) == sizeof(publish));
+    TEST_EXPECT(mqtt_test_client_round(&loop, clients, MQTT_TEST_CLIENT_COUNT) == 2);
+    TEST_EXPECT(mqtt_connection_next(&clients[2].connection, &p) && p.type == MQTT_PUBLISH);
+    TEST_EXPECT_STR(p.publish.topic, STR("a"));
+    TEST_EXPECT(!mqtt_connection_next(&clients[1].connection, &p));
+
+    const u8 disconnect[] = { 0xE0, 0x00 };
+    TEST_EXPECT(mqtt_client_close(&clients[1], 1) == 0 && loop.watch_count == 1);
+    length = mqtt_test_client_sent(brokers[1], got, sizeof(got));
+    TEST_EXPECT_BYTES(got, length, disconnect, sizeof(disconnect));
+    TEST_EXPECT(mqtt_client_close(&clients[2], 1) == 0 && loop.watch_count == 0);
+    TEST_EXPECT(mqtt_client_close(&clients[0], 1) == 1);
+    platform_close(&brokers[1]);
+    platform_close(&brokers[2]);
 }

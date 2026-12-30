@@ -33,7 +33,9 @@ struct MqttClient
 
 MqttClient mqtt_client_create(Loop *loop, u8 *in_buffer, u64 in_capacity, u64 packet_max, u8 *out_buffer, u64 out_capacity);
 b32 mqtt_client_connect(MqttClient *c, const char *ip, u16 port, str client_id, u16 keep_alive_seconds, str will_topic, str will_payload);
+b32 mqtt_client_before_wait(MqttClient *c);
 b32 mqtt_client_wait(MqttClient *c);
+b32 mqtt_client_after_wait(MqttClient *c);
 b32 mqtt_client_subscribe(MqttClient *c, str topic_filter);
 b32 mqtt_client_unsubscribe(MqttClient *c, str topic_filter);
 b32 mqtt_client_publish(MqttClient *c, str topic, str payload, b32 retain);
