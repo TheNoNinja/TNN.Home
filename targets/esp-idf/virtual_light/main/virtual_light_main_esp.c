@@ -20,7 +20,8 @@ void app_main(void)
     VirtualLight *light = &virtual_light;
     virtual_light_create(light, STR(CONFIG_VIRTUAL_LIGHT_ID), STR(CONFIG_VIRTUAL_LIGHT_NAME));
     Device *device = &light->device;
-    b32 ok = device_connect(device, NETWORK_BROKER_IP, VIRTUAL_LIGHT_BROKER_PORT);
+    Loop loop = loop_create();
+    b32 ok = device_connect(device, &loop, NETWORK_BROKER_IP, VIRTUAL_LIGHT_BROKER_PORT);
     while (ok && device_wait(device))
     {
         ok = virtual_light_update(light);
